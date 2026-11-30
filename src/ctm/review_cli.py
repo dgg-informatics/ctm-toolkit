@@ -62,7 +62,8 @@ def main(argv: list[str] | None = None) -> None:
         master_db = ctm_db.get_database(config, config["master_dbname"])
         ctx = ReviewContext(master=master_db[config["master_collection"]],
                             reviews=master_db[REVIEWS_COLLECTION],
-                            reviewer=reviewer, db=args.db)
+                            reviewer=reviewer, db=args.db,
+                            filtered=master_db[config["filtered_collection"]])
         serve(ctx, args.port)
 
 

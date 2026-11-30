@@ -8,6 +8,7 @@ that reached the master.
 import hashlib
 import json
 import logging
+import re
 import subprocess
 import sys
 import tempfile
@@ -25,6 +26,7 @@ from ctm.review import (
     apply_actions,
     build_review_docs,
     iter_leaves,
+    leaf_progress,
     link_source,
     validate_node,
 )
@@ -53,6 +55,7 @@ class ReviewContext:
     reviewer: str
     db: str | None
     runner: Callable[[Path, str, str | None], subprocess.CompletedProcess] = run_apply_edits
+    filtered: object = None  # 07_filtered_trials, for the sidebar lists
 
 
 def to_json(obj) -> bytes:
@@ -120,6 +123,38 @@ def trial_payload(trial: dict, master=None) -> dict:
     return {"trial": {k: v for k, v in trial.items() if k != "_raw"}, "leaves": leaves,
             "fingerprint": fingerprint(trial.get("treatment_list")),
             "entities": entities or [trial.get("entity")]}
+
+
+_LIST_FIELDS = {"trial_key": 1, "nct_id": 1, "protocol_no": 1, "entity": 1, "curated_by": 1,
+                "curated_at": 1, "treatment_list": 1, "_llm_curation.stage_runs": 1}
+
+
+def _drafted_at(row: dict) -> str | None:
+    """When the AI last drafted this trial: the latest ``stage_runs`` time (ISO string)."""
+    runs = ((row.get("_llm_curation") or {}).get("stage_runs") or {}).values()
+    times = [str(r["ran_at"]) for r in runs if isinstance(r, dict) and r.get("ran_at")]
+    return max(times)[:10] if times else None
+
+
+def trial_lists(filtered, since: str) -> dict:
+    """The sidebar: trials the AI drafted on or after ``since`` (YYYY-MM-DD), and every
+    trial split into automatic-only and manually reviewed, from 07 (one row per trial).
+
+    ``curated_by`` is enough to tell reviewed from not: a merge that takes a new AI draft
+    resets it to ``"auto"``, so any other value means a person reviewed the current draft.
+    """
+    items = []
+    for row in filtered.find({}, _LIST_FIELDS):
+        reviewed, total = leaf_progress(row.get("treatment_list"))
+        items.append({"trial_key": row.get("trial_key") or trial_key(row),
+                      "nct_id": row.get("nct_id"), "entity": row.get("entity"),
+                      "manual": row.get("curated_by") != "auto",
+                      "drafted_at": _drafted_at(row), "leaves": [reviewed, total]})
+    items.sort(key=lambda i: str(i["trial_key"]))
+    return {"total": len(items), "since": since,
+            "updated": [i for i in items if i["drafted_at"] and i["drafted_at"] >= since],
+            "auto": [i for i in items if not i["manual"]],
+            "manual": [i for i in items if i["manual"]]}
 
 
 def _fail(error: str, stale=None) -> dict:
@@ -242,6 +277,12 @@ def make_handler(ctx: ReviewContext) -> type[BaseHTTPRequestHandler]:
                     self._json(404, {"error": "not found"})
                 else:
                     self._json(200, trial_payload(trial, ctx.master))
+            elif url.path == "/api/lists" and ctx.filtered is not None:
+                since = parse_qs(url.query).get("since", [""])[0]
+                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
+                    self._json(400, {"error": "since must be YYYY-MM-DD"})
+                else:
+                    self._json(200, trial_lists(ctx.filtered, since))
             else:
                 self._json(404, {"error": "not found"})
 

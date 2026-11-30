@@ -10,6 +10,7 @@ from ctm.review import (
     build_review_docs,
     format_path,
     iter_leaves,
+    leaf_progress,
     link_source,
     parse_path,
     validate_node,
@@ -275,3 +276,11 @@ def test_add_group_under_wrapper():
 def test_edit_rejects_group():
     with pytest.raises(ValueError, match="leaf"):
         apply_actions(_tl(), [_act("edited", "match[0].and[0]", GROUP)])
+
+
+def test_leaf_progress_counts_verified_and_manual():
+    tl = _tl()
+    _match(tl)[0]["and"][0]["clinical"][MARKER] = "verified"
+    _match(tl)[0]["and"][2]["clinical"][MARKER] = "manual"
+    assert leaf_progress(tl) == (2, 4)
+    assert leaf_progress(None) == (0, 0)

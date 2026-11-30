@@ -15,7 +15,7 @@
   button { font:inherit; padding:3px 9px; cursor:pointer; border:1px solid var(--line); background:#fff; border-radius:4px; }
   button:disabled { opacity:.4; cursor:default; }
   button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
-  .layout { display:grid; grid-template-columns: 1fr 340px; min-height:calc(100vh - 53px); }
+  .layout { display:grid; grid-template-columns: 250px 1fr 340px; min-height:calc(100vh - 53px); }
   main { padding:16px; overflow-x:auto; }
   aside { border-left:1px solid var(--line); background:var(--panel); padding:16px; }
   .meta { color:var(--muted); margin:4px 0 12px; }
@@ -36,6 +36,11 @@
   .staged { background:#fff; border:1px solid var(--line); border-radius:4px; padding:6px; margin:6px 0; }
   .staged textarea { width:100%; height:44px; font:inherit; margin-top:4px; }
   .muted { color:var(--muted); }
+  nav { border-right:1px solid var(--line); background:var(--panel); padding:12px; font-size:13px; overflow-y:auto; max-height:calc(100vh - 53px); }
+  nav h4 { margin:12px 0 6px; } nav details { margin:8px 0; } nav summary { font-weight:600; cursor:pointer; }
+  nav input[type=date] { font:inherit; width:100%; }
+  .titem { display:flex; justify-content:space-between; width:100%; text-align:left; border:0; background:none; padding:2px 4px; }
+  .titem:hover { background:var(--line); }
 </style>
 </head>
 <body>
@@ -46,6 +51,12 @@
   <span id="status" class="muted"></span>
 </header>
 <div class="layout">
+  <nav>
+    <h4 style="margin-top:0">Updated since</h4>
+    <input id="since" type="date">
+    <div id="updated"></div>
+    <div id="buckets"></div>
+  </nav>
   <main id="main"><p class="muted">Search a trial to start.</p></main>
   <aside>
     <h3 style="margin-top:0">Staged</h3>
@@ -248,11 +259,39 @@ $("apply").onclick = async () => {
     for (const k of Object.keys(staged)) delete staged[k];
     $("result").replaceChildren(el("div", { class: "ok" }, `Applied ${res.logged} action(s) on ${res.trials.join(", ")}. Batch ${res.batch_id}`));
     if (current) await load(current.trial.trial_key, current.trial.entity);
+    loadLists();
   } else {
     $("result").replaceChildren(el("div", { class: "err" }, res.error));
   }
   render();
 };
+function trialItem(t) {
+  return el("button", { class: "titem", title: `${t.entity} · drafted ${t.drafted_at || "?"}`, onclick: () => load(t.trial_key, t.entity) },
+    el("span", {}, `${t.manual ? "✓" : "●"} ${t.trial_key}`), el("span", { class: "muted" }, `${t.leaves[0]}/${t.leaves[1]}`));
+}
+
+async function loadLists() {
+  let res;
+  try {
+    const r = await fetch("/api/lists?since=" + encodeURIComponent($("since").value));
+    if (!r.ok) { $("updated").textContent = r.status === 404 ? "" : `error ${r.status}`; return; }
+    res = await r.json();
+  } catch (e) { $("updated").textContent = "server not reachable"; return; }
+  const box = el("div", {});
+  if (!res.updated.length) box.append(el("div", { class: "muted" }, "None."));
+  res.updated.forEach(t => box.append(trialItem(t)));
+  $("updated").replaceChildren(el("div", { class: "muted" }, `${res.updated.length} trial(s) · ● not reviewed · ✓ reviewed`), box);
+  const bucket = (label, items) => {
+    const d = el("details", {}, el("summary", {}, `${label} (${items.length} / ${res.total})`));
+    items.forEach(t => d.append(trialItem(t)));
+    return d;
+  };
+  $("buckets").replaceChildren(bucket("Automatic only", res.auto), bucket("Manual edits", res.manual));
+}
+
+$("since").value = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+$("since").onchange = loadLists;
+loadLists();
 $("go").onclick = () => $("q").value.trim() && load($("q").value.trim());
 $("q").onkeydown = (e) => { if (e.key === "Enter") $("go").onclick(); };
 window.onbeforeunload = () => (total() ? "Staged actions will be lost." : undefined);
