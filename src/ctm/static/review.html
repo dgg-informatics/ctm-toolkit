@@ -212,7 +212,7 @@ function render() {
     const others = (current.entities || []).filter(e => e !== t.entity);
     const switcher = el("span", {});
     others.forEach(e => switcher.append(" ", el("button", { onclick: () => load(t.nct_id || t.trial_key, e) }, `open ${e} row`)));
-    main.append(el("h2", { style: "margin:0" }, `${t.trial_key} · ${t.entity}`),
+    main.append(el("h2", { style: "margin:0" }, `${t.trial_key}`, alsoNct(t), ` · ${t.entity}`),
       (current.entities || []).length > 1
         ? el("div", { class: "meta" }, `Also held by: ${others.join(", ")}. ${current.entities[0] === t.entity ? "This row wins in 07." : "Not the 07 row — only " + current.entities[0] + " reaches matching."}`, switcher)
         : "",
@@ -265,9 +265,12 @@ $("apply").onclick = async () => {
   }
   render();
 };
+// AMC trials are keyed by protocol number; show the NCT next to it.
+const alsoNct = (t) => (t.nct_id && t.nct_id !== t.trial_key ? el("span", { class: "muted" }, ` · ${t.nct_id}`) : "");
+
 function trialItem(t) {
   return el("button", { class: "titem", title: `${t.entity} · drafted ${t.drafted_at || "?"}`, onclick: () => load(t.trial_key, t.entity) },
-    el("span", {}, `${t.manual ? "✓" : "●"} ${t.trial_key}`), el("span", { class: "muted" }, `${t.leaves[0]}/${t.leaves[1]}`));
+    el("span", {}, `${t.manual ? "✓" : "●"} ${t.trial_key}`, alsoNct(t)), el("span", { class: "muted" }, `${t.leaves[0]}/${t.leaves[1]}`));
 }
 
 async function loadLists() {
