@@ -121,20 +121,6 @@ def test_genomic_empty_trial():
     assert len(cur["parsed_sections"]["genomic"]) == 5
 
 
-def test_genomic_drops_legacy_refs_and_keeps_clinical_entries():
-    legacy = [{"trial_nct": "NCT1", "biomarker": "BRCA1", "section": "eligibility"}]
-    clinical = {"source": "_summary.long_title", "text": "t", "suggested_node": {"clinical": {"gender": "Female"}},
-                "transferred_to_match": False, "node_type": "clinical", "mixed": False}
-    trial = {"_summary": {"long_title": "t"},
-             "_llm_curation": {"biomarker_references": copy.deepcopy(legacy),
-                               "_ctml_suggestions": [copy.deepcopy(clinical)]}}
-    cur = _cur(trial, QueuedClient([_resp(MYCN_NODE)]))
-    assert "biomarker_references" not in cur
-    by_type = {e["node_type"]: e for e in cur["_ctml_suggestions"]}
-    assert by_type["clinical"]["suggested_node"] == clinical["suggested_node"]
-    assert by_type["clinical"]["mixed"] is True and by_type["genomic"]["mixed"] is True
-
-
 def test_draft_genomic_does_not_mutate_input():
     trial = {"_summary": {"long_title": "t"}, "_llm_curation": {}}
     before = copy.deepcopy(trial)

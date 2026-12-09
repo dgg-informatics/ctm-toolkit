@@ -90,17 +90,6 @@ def test_clinical_empty_trial():
     assert client.call_count == 0
 
 
-def test_clinical_strips_pre_2_4_entries():
-    legacy = {"source": "eligibility.inclusion", "text": "Age >= 18",
-              "suggested_node": {"clinical": {"age_numerical": ">=18"}}, "transferred_to_match": True}
-    refs = [{"trial_nct": "NCT1", "biomarker": "BRAF", "section": "eligibility"}]
-    trial = _trial(_llm_curation={"_ctml_suggestions": [copy.deepcopy(legacy)],
-                                  "biomarker_references": copy.deepcopy(refs)})
-    cur = _draft(trial, QueuedClient(["null"] * 3))["_llm_curation"]
-    assert legacy not in cur["_ctml_suggestions"]
-    assert "biomarker_references" not in cur
-
-
 def test_clinical_cache_key_is_stage_scoped():
     from ctm.curation.clinical_ctml import PROMPT_VERSION
 
@@ -118,13 +107,6 @@ def test_draft_clinical_does_not_mutate_input():
     before = copy.deepcopy(trial)
     _draft(trial, QueuedClient(["null"] * 3))
     assert trial == before
-
-
-def test_clinical_drops_a_legacy_top_level_suggestions_key():
-    trial = _trial(_ctml_suggestions=[{"source": "eligibility.inclusion", "suggested_node": None}])
-    drafted = _draft(trial, QueuedClient(["null"] * 3))
-    assert "_ctml_suggestions" not in drafted
-    assert "_ctml_suggestions" in drafted["_llm_curation"]
 
 
 # ── final-review fixes ───────────────────────────────────────────────────────

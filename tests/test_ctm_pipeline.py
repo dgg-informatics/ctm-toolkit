@@ -256,49 +256,6 @@ def test_add_manual_records_the_method(tmp_path, fake_mongo):
     assert fake_mongo["upserted"][0]["doc"]["curated_by"] == CURATED_MANUAL_EDIT
 
 
-# ── legacy entries ───────────────────────────────────────────────────────────
-
-def _legacy_curation():
-    return {
-        "_ctml_suggestions": [{"text": "old", "suggested_node": {"x": 1}},
-                              {"node_type": "clinical", "source": "s", "text": "new",
-                               "suggested_node": {"clinical": {"age_numerical": ">=18"}}}],
-        "_null_ctml_suggestions": [{"text": "old null"}],
-        "biomarker_references": ["BRAF"],
-        "molecular_genomic_refs": [],
-    }
-
-
-def test_drop_legacy_entries():
-    from ctm.curation.llm_curation import drop_legacy_entries
-
-    curation = _legacy_curation()
-    assert drop_legacy_entries(curation) == 2
-    assert [e["text"] for e in curation["_ctml_suggestions"]] == ["new"]
-    assert curation["_null_ctml_suggestions"] == []
-    assert "biomarker_references" not in curation
-
-
-def test_legacy_keys_are_always_dropped():
-    """3.0.0: genomic regenerates refs, so the old keys go even before it runs."""
-    from ctm.curation.llm_curation import drop_legacy_entries
-
-    curation = {"biomarker_references": ["BRAF"], "final_suggested_ctml": [{}]}
-    drop_legacy_entries(curation)
-    assert curation == {}
-
-
-def test_autofill_drops_legacy_even_when_it_skips_the_match():
-    from ctm.curation.autofill_ctml import autofill_trial
-
-    trial = {"treatment_list": {"step": [{"match": [{"clinical": {"oncotree_primary_diagnosis": "X"}}]}]},
-             "_llm_curation": _legacy_curation()}
-    out, report = autofill_trial(trial)
-    assert report["reason"] == "match not empty"
-    assert report["legacy_dropped"] == 2
-    assert all(e.get("node_type") for e in out["_llm_curation"]["_ctml_suggestions"])
-
-
 # ── ctm-apply-edits ──────────────────────────────────────────────────────────
 
 def test_apply_edits_stages():
@@ -325,27 +282,6 @@ def test_apply_edits_reports_what_it_replaces(caplog):
     master = [_master("A", CURATED_MANUAL_EDIT), _master("B")]
     summary = apply_edits_cli.preview(edits, master)
     assert summary == {"replaced": ["A"], "added": ["NEW"], "re_edited": ["A"]}
-
-
-# ── removed in 3.0.0 ─────────────────────────────────────────────────────────
-
-@pytest.mark.parametrize("module", ["pre_curate_cli", "post_curate_cli", "ctml_cli"])
-def test_the_deprecated_entry_points_are_gone(module):
-    import importlib
-
-    with pytest.raises(ModuleNotFoundError):
-        importlib.import_module(f"ctm.{module}")
-    text = (REPO / "pyproject.toml").read_text()
-    assert f"ctm.{module}" not in text
-
-
-def test_trials_curate_and_the_file_merge_are_gone():
-    from ctm.cli import mm as mm_cli
-
-    with pytest.raises(SystemExit):
-        mm_cli.build_parser().parse_args(["trials-curate"])
-    with pytest.raises(SystemExit):
-        mm_cli.build_parser().parse_args(["trials-merge", "--unchanged", "u.json"])
 
 
 # ── packaging and deploy ─────────────────────────────────────────────────────

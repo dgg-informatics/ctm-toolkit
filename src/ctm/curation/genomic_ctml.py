@@ -498,7 +498,7 @@ def draft_genomic(trial: dict, cache: dict, client, known_genes: set[str],
             refs.extend(_ref(trial_nct, source, r, known_genes) for r in raw_refs)
         sections[source] = {**section_row(bool(texts), bool(texts), len(texts)), "skipped": skipped}
 
-    drafted = {k: v for k, v in trial.items() if k != "_ctml_suggestions"}
+    drafted = dict(trial)
     curation = merge_stage(trial.get("_llm_curation"), GENOMIC, entries, sections)
     curation["molecular_genomic_refs"] = refs
     record_stage_run(curation, GENOMIC, stage_run)

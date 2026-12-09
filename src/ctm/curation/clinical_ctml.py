@@ -7,8 +7,7 @@ mapping the CTGov transform already applied) and ``disease_site`` (reviewed
 table → draft cache → model; see disease_site_to_oncotree).
 
 Everything is written through :func:`llm_curation.merge_stage` as
-``node_type: "clinical"`` entries, so the genomic stage's entries and any
-legacy pre-2.4.0 entries are left alone.
+``node_type: "clinical"`` entries, so the genomic stage's entries are left alone.
 
 Cache: ``<cache_dir>/.ctml_clinical_cache.json``, keyed on
 ``clinical:<prompt hash>:<source>:<text>``; the value is the model's raw
@@ -256,7 +255,7 @@ def draft_clinical(trial: dict, cache: dict, client, valid_oncotree: set[str],
         n_sites = len(trial_sites(trial, field))
         sections[field] = section_row(bool(n_sites), bool(n_sites), n_sites)
 
-    drafted = {k: v for k, v in trial.items() if k != "_ctml_suggestions"}
+    drafted = dict(trial)
     drafted["_llm_curation"] = merge_stage(trial.get("_llm_curation"), CLINICAL, entries, sections)
     record_stage_run(drafted["_llm_curation"], CLINICAL, stage_run)
     return drafted

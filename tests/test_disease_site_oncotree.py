@@ -1,4 +1,4 @@
-"""disease_site → oncotree_primary_diagnosis suggestion (ctm-llm general)."""
+"""disease_site → oncotree_primary_diagnosis suggestion (ctm-llm clinical)."""
 import json
 from types import SimpleNamespace
 

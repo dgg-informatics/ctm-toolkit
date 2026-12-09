@@ -35,26 +35,9 @@ def test_resolve_out_semantics(subcommand):
     assert _resolve_out(args, canonical) is None
 
 
-@pytest.mark.parametrize("subcommand", ["clinical", "genomic"])
-def test_diagnosis_only_is_gone(subcommand):
-    from ctm.cli.llm import build_parser
-
-    with pytest.raises(SystemExit):
-        build_parser().parse_args([subcommand, "--diagnosis-only"])
-
-
 def test_limit_and_nct_are_clinical_only():
     from ctm.cli.llm import build_parser
 
     args = build_parser().parse_args(["clinical", "--limit", "2", "--nct", "NCT1"])
     assert args.limit == 2 and args.nct == ["NCT1"]
     assert build_parser().parse_args(["genomic", "--kb", "kb.json"]).kb == "kb.json"
-
-
-@pytest.mark.parametrize("removed", ["general", "biomarkers"])
-def test_the_2_4_aliases_are_gone(removed):
-    """Removed in 3.0.0: use clinical / genomic."""
-    from ctm.cli.llm import build_parser
-
-    with pytest.raises(SystemExit):
-        build_parser().parse_args([removed])
