@@ -153,11 +153,11 @@ def _cmd_raw_to_mm(args) -> None:
     json_str = json.dumps(output, indent=2, default=str)
 
     # Canonical dated export by default — the disk copy that makes the patient
-    # database rebuildable. --no-disk prints to stdout for a pipe.
+    # database rebuildable.
     out_path = _resolve_out(
         args, patient_export_dir() / f"{date.today().isoformat()}_patients.json")
     if out_path is None:
-        print(json_str)
+        fail("refusing to print patient bundle to stdout; write to a file instead")
         return
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json_str)
