@@ -1,10 +1,10 @@
-"""Tests for ctm-mm match-prep — assemble a frozen match db (match_prep.py + _cmd)."""
+"""Tests for ctm-mm match-prep — assemble a frozen match db (match/prep.py + _cmd)."""
 import argparse
 import json
 
 import pytest
 
-from ctm.match_prep import matchengine_command, synthesize_secrets
+from ctm.match.prep import matchengine_command, synthesize_secrets
 
 # ── synthesize_secrets ────────────────────────────────────────────────────────
 
@@ -56,7 +56,7 @@ def test_matchengine_command_passes_a_config_path():
 
 
 def test_config_flag_wins_over_the_env(tmp_path, monkeypatch):
-    from ctm.match_prep import resolve_matchengine_config
+    from ctm.match.prep import resolve_matchengine_config
 
     flag, env = tmp_path / "flag.json", tmp_path / "env.json"
     flag.write_text("{}")
@@ -66,7 +66,7 @@ def test_config_flag_wins_over_the_env(tmp_path, monkeypatch):
 
 
 def test_config_from_the_env(tmp_path, monkeypatch):
-    from ctm.match_prep import resolve_matchengine_config
+    from ctm.match.prep import resolve_matchengine_config
 
     env = tmp_path / "env.json"
     env.write_text("{}")
@@ -75,7 +75,7 @@ def test_config_from_the_env(tmp_path, monkeypatch):
 
 
 def test_no_config_means_matchengines_default(monkeypatch):
-    from ctm.match_prep import resolve_matchengine_config
+    from ctm.match.prep import resolve_matchengine_config
 
     monkeypatch.delenv("MATCHENGINE_CONFIG", raising=False)
     assert resolve_matchengine_config(None) is None
@@ -86,7 +86,7 @@ def test_no_config_means_matchengines_default(monkeypatch):
 def test_a_missing_config_file_fails_naming_it(tmp_path, monkeypatch, caplog):
     """A typo must not silently fall back to the packaged default, which has no
     _CURATED_METHOD ignore and so matches no AI-built clause."""
-    from ctm.match_prep import resolve_matchengine_config
+    from ctm.match.prep import resolve_matchengine_config
 
     monkeypatch.setenv("MATCHENGINE_CONFIG", str(tmp_path / "nope.json"))
     with pytest.raises(SystemExit):
@@ -95,7 +95,7 @@ def test_a_missing_config_file_fails_naming_it(tmp_path, monkeypatch, caplog):
 
 
 def test_match_prep_accepts_config_path():
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     parsed = mm_cli.build_parser().parse_args(["match-prep", "--config-path", "x.json"])
     assert parsed.config_path == "x.json"
@@ -172,7 +172,7 @@ def _base_env(monkeypatch):
 
 
 def test_match_prep_assembles_from_mongo_defaults(monkeypatch):
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     _base_env(monkeypatch)
     # sources: master trials + latest patient collections, with _id-bearing docs
@@ -198,7 +198,7 @@ def test_match_prep_assembles_from_mongo_defaults(monkeypatch):
 
 
 def test_match_prep_from_files_links_pt_data(monkeypatch, tmp_path):
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     _base_env(monkeypatch)
     trials_file = tmp_path / "trials.json"
@@ -223,7 +223,7 @@ def test_match_prep_from_files_links_pt_data(monkeypatch, tmp_path):
 
 
 def test_match_prep_run_invokes_matchengine_with_synthesized_secrets(monkeypatch):
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     _base_env(monkeypatch)
     client = _FakeClient({
@@ -251,7 +251,7 @@ def test_match_prep_run_invokes_matchengine_with_synthesized_secrets(monkeypatch
 def test_match_prep_forwards_a_matchengine_failure(monkeypatch):
     """A non-zero code has to reach the caller — ctm-match refuses to advance
     its state on it, so a failed match is retried rather than recorded as done."""
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     _base_env(monkeypatch)
     monkeypatch.setattr("ctm.db.get_client", lambda config: _FakeClient({
@@ -265,7 +265,7 @@ def test_match_prep_forwards_a_matchengine_failure(monkeypatch):
 
 
 def test_match_prep_errors_without_master_db(monkeypatch):
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     monkeypatch.setenv("MONGO_HOST", "localhost")
     monkeypatch.setenv("MONGO_PORT", "27018")
@@ -281,7 +281,7 @@ def test_match_prep_errors_without_master_db(monkeypatch):
 
 def test_match_prep_prefers_filtered_collection():
     """07 is why matchengine stops seeing duplicates; the default must point there."""
-    from ctm.match_prep import resolve_trial_collection
+    from ctm.match.prep import resolve_trial_collection
     config = {"master_collection": "06_master_trials",
               "filtered_collection": "07_filtered_trials"}
     assert resolve_trial_collection(config, override=None,
@@ -291,7 +291,7 @@ def test_match_prep_prefers_filtered_collection():
 
 def test_match_prep_falls_back_to_master_when_unfiltered():
     """An existing deployment that has not run trials-filter yet must keep working."""
-    from ctm.match_prep import resolve_trial_collection
+    from ctm.match.prep import resolve_trial_collection
     config = {"master_collection": "06_master_trials",
               "filtered_collection": "07_filtered_trials"}
     assert resolve_trial_collection(config, override=None,
@@ -299,7 +299,7 @@ def test_match_prep_falls_back_to_master_when_unfiltered():
 
 
 def test_match_prep_override_wins_over_both():
-    from ctm.match_prep import resolve_trial_collection
+    from ctm.match.prep import resolve_trial_collection
     config = {"master_collection": "06_master_trials",
               "filtered_collection": "07_filtered_trials"}
     assert resolve_trial_collection(config, override="my_trials",
@@ -310,12 +310,12 @@ def test_match_prep_override_wins_over_both():
 # ── match_level_query ───────────────────────────────────────────────────────
 
 def test_match_level_query_zero_means_no_filter():
-    from ctm.match_prep import match_level_query
+    from ctm.match.prep import match_level_query
     assert match_level_query(0) is None
 
 
 def test_match_level_query_builds_gte():
-    from ctm.match_prep import match_level_query
+    from ctm.match.prep import match_level_query
     assert match_level_query(1) == {"match_level": {"$gte": 1}}
     assert match_level_query(2) == {"match_level": {"$gte": 2}}
     assert match_level_query(3) == {"match_level": {"$gte": 3}}
@@ -324,7 +324,7 @@ def test_match_level_query_builds_gte():
 # ── --min-match-level in _cmd_match_prep ───────────────────────────────────
 
 def test_match_prep_min_match_level_filters_trials(monkeypatch):
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     _base_env(monkeypatch)
     client = _FakeClient({
@@ -344,7 +344,7 @@ def test_match_prep_min_match_level_filters_trials(monkeypatch):
 
 def test_match_prep_min_match_level_zero_copies_everything(monkeypatch):
     """Default 0 must reproduce today's unfiltered behaviour exactly."""
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     _base_env(monkeypatch)
     client = _FakeClient({
@@ -365,7 +365,7 @@ def test_match_prep_min_match_level_zero_copies_everything(monkeypatch):
 def test_match_prep_min_match_level_errors_when_field_absent(monkeypatch):
     """Without the guard, this would silently copy zero trials and produce an
     empty match run with no explanation."""
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     _base_env(monkeypatch)
     client = _FakeClient({
@@ -383,7 +383,7 @@ def test_match_prep_min_match_level_errors_when_field_absent(monkeypatch):
 def test_match_prep_min_match_level_errors_when_collection_empty(monkeypatch):
     """An empty source collection is a different problem from a partially-stamped
     one and must say so, not claim it "does not carry match_level"."""
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     _base_env(monkeypatch)
     client = _FakeClient({
@@ -401,7 +401,7 @@ def test_match_prep_min_match_level_errors_when_collection_empty(monkeypatch):
 def test_match_prep_min_match_level_errors_on_partial_stamp(monkeypatch):
     """An existence probe would pass this (some docs carry match_level) and then
     silently drop the unstamped ones from the $gte filter — must refuse instead."""
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     _base_env(monkeypatch)
     client = _FakeClient({
@@ -425,7 +425,7 @@ def test_match_prep_min_match_level_errors_on_partial_stamp(monkeypatch):
 
 def test_match_prep_trials_file_ignores_min_match_level_at_zero(monkeypatch, tmp_path):
     """At the default 0, the --trials-file path behaves exactly as before."""
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     _base_env(monkeypatch)
     trials_file = tmp_path / "trials.json"
@@ -442,7 +442,7 @@ def test_match_prep_trials_file_ignores_min_match_level_at_zero(monkeypatch, tmp
 def test_match_prep_trials_file_errors_when_no_match_level(monkeypatch, tmp_path):
     """The flag must not be silently ignored on the file path: if no trial in the
     file carries match_level, refuse rather than copy everything unfiltered."""
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     _base_env(monkeypatch)
     trials_file = tmp_path / "trials.json"
@@ -458,7 +458,7 @@ def test_match_prep_trials_file_errors_when_no_match_level(monkeypatch, tmp_path
 
 
 def test_match_prep_trials_file_filters_by_match_level(monkeypatch, tmp_path):
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     _base_env(monkeypatch)
     trials_file = tmp_path / "trials.json"

@@ -5,8 +5,8 @@ import json
 import pytest
 from llm_fakes import ContentFilterError, QueuedClient
 
-from ctm.transformers.genomic_ctml import GENOMIC_SYSTEM_PROMPT, draft_genomic
-from ctm.transformers.llm_common import _cache_key
+from ctm.curation.genomic_ctml import GENOMIC_SYSTEM_PROMPT, draft_genomic
+from ctm.curation.llm_common import _cache_key
 
 KNOWN = {"MYCN", "BRAF"}
 MYCN_NODE = {"genomic": {"hugo_symbol": "MYCN", "variant_category": "Copy Number Variation",
@@ -97,7 +97,7 @@ def test_genomic_content_filter_is_cached_null():
     cache = {}
     client = QueuedClient([ContentFilterError("blocked"), _resp(MYCN_NODE)])
     cur = _cur(trial, client, cache)
-    from ctm.transformers.genomic_ctml import PROMPT_VERSION
+    from ctm.curation.genomic_ctml import PROMPT_VERSION
     assert cache[_cache_key(f"genomic:{PROMPT_VERSION()}:eligibility.inclusion:first")] == {"node": None, "refs": []}
     assert [e["text"] for e in cur["_null_ctml_suggestions"]] == ["first"]
     assert [e["text"] for e in cur["_ctml_suggestions"]] == ["MYCN amplified"]
@@ -166,7 +166,7 @@ def test_exclusion_no_known_mutation_node_is_kept():
 
 
 def test_prompt_change_misses_the_cache(monkeypatch):
-    from ctm.transformers import genomic_ctml
+    from ctm.curation import genomic_ctml
 
     cache, trial = {}, {"_summary": {"long_title": "t"}}
     client = QueuedClient([_resp(MYCN_NODE), _resp(MYCN_NODE)])

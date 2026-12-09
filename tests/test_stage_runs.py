@@ -4,9 +4,9 @@ from datetime import datetime
 
 from llm_fakes import QueuedClient
 
-from ctm.transformers.autofill_ctml import autofill_trial
-from ctm.transformers.clinical_ctml import draft_clinical
-from ctm.transformers.genomic_ctml import draft_genomic
+from ctm.curation.autofill_ctml import autofill_trial
+from ctm.curation.clinical_ctml import draft_clinical
+from ctm.curation.genomic_ctml import draft_genomic
 
 CLIN_RUN = {"ran_at": "2026-11-02T14:05:11Z", "processed_with": "ctm-llm clinical 2.4.0"}
 GEN_RUN = {"ran_at": "2026-11-03T09:12:40Z", "processed_with": "ctm-llm genomic 2.4.0"}
@@ -45,7 +45,7 @@ def test_no_stage_run_means_no_record():
 
 def test_cli_stamps_utc_time_and_version(fake_mongo, tmp_path, monkeypatch):
     from ctm import db as ctm_db
-    from ctm import llm_cli
+    from ctm.cli import llm as llm_cli
 
     monkeypatch.setattr(llm_cli, "load_env", lambda: None)
     src, out = tmp_path / "in.json", tmp_path / "o.json"

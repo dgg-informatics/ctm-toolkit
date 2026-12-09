@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from ctm.mm_cli import _cmd_raw_to_mm, _resolve_patient_workbook
+from ctm.cli.mm import _cmd_raw_to_mm, _resolve_patient_workbook
 
 FIXTURE = Path(__file__).parent / "fixtures" / "test-pt-data-latest.xlsx"
 

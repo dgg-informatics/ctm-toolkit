@@ -3,7 +3,7 @@ import copy
 
 import pytest
 
-from ctm.transformers.llm_curation import (
+from ctm.curation.llm_curation import (
     CLINICAL,
     GENOMIC,
     make_entry,

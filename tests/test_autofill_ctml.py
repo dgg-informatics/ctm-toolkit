@@ -1,7 +1,7 @@
 """ctm-llm autofill-ctml: the one writer of treatment_list.step[0].match."""
 import copy
 
-from ctm.transformers.autofill_ctml import CURATED_METHOD_KEY, autofill_trial
+from ctm.curation.autofill_ctml import CURATED_METHOD_KEY, autofill_trial
 
 
 def _e(source, text, node, node_type, **extra):
@@ -189,7 +189,7 @@ def test_cli_reads_the_genomic_collection_and_writes_its_own(fake_mongo, tmp_pat
     import json
 
     from ctm import db as ctm_db
-    from ctm import llm_cli
+    from ctm.cli import llm as llm_cli
 
     monkeypatch.setattr(llm_cli, "load_env", lambda: None)
     fake_mongo["collections"] = {ctm_db.LLM_GENOMIC_COLLECTION: [_cli_trial()]}
@@ -209,7 +209,7 @@ def test_cli_reads_the_genomic_collection_and_writes_its_own(fake_mongo, tmp_pat
 def test_cli_overwrite_flag(fake_mongo, tmp_path, monkeypatch):
     import json
 
-    from ctm import llm_cli
+    from ctm.cli import llm as llm_cli
 
     monkeypatch.setattr(llm_cli, "load_env", lambda: None)
     trial = _cli_trial()
@@ -226,7 +226,7 @@ def test_cli_overwrite_flag(fake_mongo, tmp_path, monkeypatch):
 def test_handoff_export_moves_from_genomic_to_autofill():
     from pathlib import Path
 
-    from ctm.llm_cli import build_parser, default_export
+    from ctm.cli.llm import build_parser, default_export
 
     for stage, expected in (("genomic", None), ("autofill-ctml", "2026-11-02_autofill_trials.json")):
         args = build_parser().parse_args([stage])
@@ -236,7 +236,7 @@ def test_handoff_export_moves_from_genomic_to_autofill():
 
 def test_autofill_is_flagged_beta_and_machine_written():
     from ctm import db as ctm_db
-    from ctm.llm_cli import build_parser
+    from ctm.cli.llm import build_parser
 
     sub = next(a for a in build_parser()._actions if a.dest == "command")
     assert "[BETA]" in sub.choices["autofill-ctml"].description
@@ -329,7 +329,7 @@ def test_ecog_only_clinical_side_of_an_or_piece_leaves_the_genomic_node():
 def test_ai_resolver_asks_once_and_caches():
     from llm_fakes import QueuedClient
 
-    from ctm.transformers.autofill_ctml import ai_mixed_resolver
+    from ctm.curation.autofill_ctml import ai_mixed_resolver
 
     client, cache = QueuedClient(['{"logic": "or"}']), {}
     resolve = ai_mixed_resolver(lambda: client, cache)
@@ -342,7 +342,7 @@ def test_ai_resolver_asks_once_and_caches():
 def test_ai_resolver_junk_and_content_filter_are_unresolved():
     from llm_fakes import ContentFilterError, QueuedClient
 
-    from ctm.transformers.autofill_ctml import ai_mixed_resolver
+    from ctm.curation.autofill_ctml import ai_mixed_resolver
 
     for answer in ("not json", '{"logic": "maybe"}', "[]", None):
         resolve = ai_mixed_resolver(lambda a=answer: QueuedClient([a]), {})
@@ -356,10 +356,10 @@ def test_ai_resolver_junk_and_content_filter_are_unresolved():
 def test_cli_without_mixed_pieces_never_builds_a_client(fake_mongo, tmp_path, monkeypatch):
     import json
 
-    from ctm import llm_cli
+    from ctm.cli import llm as llm_cli
 
     monkeypatch.setattr(llm_cli, "load_env", lambda: None)
-    monkeypatch.setattr("ctm.transformers.llm_common.build_client",
+    monkeypatch.setattr("ctm.curation.llm_common.build_client",
                         lambda: (_ for _ in ()).throw(AssertionError("no client needed")))
     src = tmp_path / "in.json"
     src.write_text(json.dumps([_cli_trial()]))
@@ -372,10 +372,10 @@ def test_cli_resolves_mixed_pieces_with_the_ai(fake_mongo, tmp_path, monkeypatch
 
     from llm_fakes import QueuedClient
 
-    from ctm import llm_cli
+    from ctm.cli import llm as llm_cli
 
     monkeypatch.setattr(llm_cli, "load_env", lambda: None)
-    monkeypatch.setattr("ctm.transformers.llm_common.build_client",
+    monkeypatch.setattr("ctm.curation.llm_common.build_client",
                         lambda: QueuedClient(['{"logic": "or"}']))
     src, out = tmp_path / "in.json", tmp_path / "o.json"
     src.write_text(json.dumps([_mixed_trial()]))

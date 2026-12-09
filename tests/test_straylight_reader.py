@@ -6,7 +6,7 @@ import urllib.parse
 
 import pytest
 
-from ctm import straylight
+from ctm.patients.sources.straylight import reader as straylight
 
 KEY = "sekret-service-role-key"
 BASE = "http://localhost:8000"
@@ -132,7 +132,7 @@ def test_server_cap_below_page_size_still_reads_everything():
 
 
 def test_safe_url_drops_credentials():
-    from ctm.straylight import safe_url
+    from ctm.patients.sources.straylight.reader import safe_url
 
     assert safe_url("postgresql://user:s3cret@localhost:5432/postgres") == \
         "postgresql://localhost:5432/postgres"

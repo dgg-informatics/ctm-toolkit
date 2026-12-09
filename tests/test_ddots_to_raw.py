@@ -18,7 +18,7 @@ def _payload() -> dict:
 def test_rows_zips_columns_onto_data_and_lowercases_keys():
     """The payload is columnar, and COLUMNS come back UPPERCASE while every field
     name elsewhere is lowercase."""
-    from ctm.transformers.ddots_to_raw import rows
+    from ctm.trials.sources.ddots.to_raw import rows
 
     result = rows(_payload())
 
@@ -29,7 +29,7 @@ def test_rows_zips_columns_onto_data_and_lowercases_keys():
 
 
 def test_rows_handles_an_empty_or_malformed_payload():
-    from ctm.transformers.ddots_to_raw import rows
+    from ctm.trials.sources.ddots.to_raw import rows
 
     assert rows({}) == []
     assert rows({"COLUMNS": [], "DATA": [[1, 2]]}) == []  # 0 columns but 2 data return []
@@ -50,13 +50,13 @@ def test_rows_handles_an_empty_or_malformed_payload():
 ])
 def test_normalize_nct(raw, expected):
     """The Excel loader's ^NCT\\d{8}$ check would reject every DDOTS value."""
-    from ctm.transformers.ddots_to_raw import normalize_nct
+    from ctm.trials.sources.ddots.to_raw import normalize_nct
 
     assert normalize_nct(raw) == expected
 
 
 def test_parse_documents_unwraps_json_inside_json():
-    from ctm.transformers.ddots_to_raw import parse_documents
+    from ctm.trials.sources.ddots.to_raw import parse_documents
 
     raw = _payload()["DATA"][0][-1]
     assert isinstance(raw, str)
@@ -69,7 +69,7 @@ def test_parse_documents_unwraps_json_inside_json():
 @pytest.mark.parametrize("raw", [None, "not json"])
 def test_parse_documents_tolerates_junk(raw):
     """A malformed DOCUMENTS blob must not take down the whole ingest."""
-    from ctm.transformers.ddots_to_raw import parse_documents
+    from ctm.trials.sources.ddots.to_raw import parse_documents
 
     assert parse_documents(raw) == {}
 
@@ -77,7 +77,7 @@ def test_parse_documents_tolerates_junk(raw):
 def test_to_raw_trials_skips_rows_without_a_usable_nct(caplog):
     """nct_id is the trial's identity and the CTGov lookup key, so a row without
     one is dropped — with a warning, not silently."""
-    from ctm.transformers.ddots_to_raw import to_raw_trials
+    from ctm.trials.sources.ddots.to_raw import to_raw_trials
 
     trials = to_raw_trials(_payload())
 
@@ -90,7 +90,7 @@ def test_to_raw_trials_skips_rows_without_a_usable_nct(caplog):
 def test_to_raw_trials_is_a_thin_verbatim_mapping():
     """Field names pass through as the API spells them (lowercased), so the only
     transformations are NCT prefixing and the DOCUMENTS parse."""
-    from ctm.transformers.ddots_to_raw import to_raw_trials
+    from ctm.trials.sources.ddots.to_raw import to_raw_trials
 
     open_trial = next(t for t in to_raw_trials(_payload()) if t.nct_id == "NCT05334069")
 
@@ -101,7 +101,7 @@ def test_to_raw_trials_is_a_thin_verbatim_mapping():
 
 def test_to_raw_trials_keeps_the_verbatim_nct_number_alongside_the_normalized_one():
     """Useful for audit: the API's unprefixed value and what we made of it."""
-    from ctm.transformers.ddots_to_raw import to_raw_trials
+    from ctm.trials.sources.ddots.to_raw import to_raw_trials
 
     closed = next(t for t in to_raw_trials(_payload()) if t.nct_id == "NCT04871542")
     assert closed.nct_number == "04871542"
@@ -112,7 +112,7 @@ def test_error_envelope_raises_instead_of_looking_like_no_results():
     """DDOTS reports faults in a 200 body. Unchecked, the envelope parses into one
     row with no nct_number, gets dropped as "no usable NCT number", and surfaces as
     zero trials — indistinguishable from an empty result set."""
-    from ctm.transformers.ddots_to_raw import DdotsApiError, to_raw_trials
+    from ctm.trials.sources.ddots.to_raw import DdotsApiError, to_raw_trials
 
     envelope = {"COLUMNS": ["CALLDSN", "ERRORTEXT"],
                 "DATA": [["429", "Too Many Requests"]]}
@@ -127,7 +127,7 @@ def test_error_envelope_raises_instead_of_looking_like_no_results():
 
 
 def test_error_envelope_detected_regardless_of_column_order():
-    from ctm.transformers.ddots_to_raw import DdotsApiError, raise_for_api_error
+    from ctm.trials.sources.ddots.to_raw import DdotsApiError, raise_for_api_error
 
     with pytest.raises(DdotsApiError) as excinfo:
         raise_for_api_error({"COLUMNS": ["ERRORTEXT", "CALLDSN"],
@@ -140,7 +140,7 @@ def test_error_envelope_detected_regardless_of_column_order():
 
 
 def test_a_real_payload_is_not_mistaken_for_an_error():
-    from ctm.transformers.ddots_to_raw import raise_for_api_error
+    from ctm.trials.sources.ddots.to_raw import raise_for_api_error
 
     raise_for_api_error(_payload())          # must not raise
     raise_for_api_error({})                  # empty is not an error envelope
@@ -151,7 +151,7 @@ def test_a_real_payload_is_not_mistaken_for_an_error():
 def test_fetch_raises_the_api_error_rather_than_returning_it(monkeypatch):
     import io
 
-    from ctm.transformers import ddots_to_raw
+    from ctm.trials.sources.ddots import to_raw as ddots_to_raw
 
     monkeypatch.setenv("DDOTS_API_KEY", "k")
     monkeypatch.setenv("DDOTS_SECRET_KEY", "s")
@@ -174,7 +174,7 @@ def test_fetch_raises_the_api_error_rather_than_returning_it(monkeypatch):
 
 
 def test_load_reads_a_saved_dump():
-    from ctm.transformers.ddots_to_raw import load
+    from ctm.trials.sources.ddots.to_raw import load
 
     trials = load(FIXTURE)
     assert [t.nct_id for t in trials] == ["NCT04871542", "NCT05334069"]
@@ -182,7 +182,7 @@ def test_load_reads_a_saved_dump():
 
 def test_load_accepts_a_list_of_payloads(tmp_path):
     """A paginated pull is naturally saved as a list of responses."""
-    from ctm.transformers.ddots_to_raw import load
+    from ctm.trials.sources.ddots.to_raw import load
 
     path = tmp_path / "dump.json"
     path.write_text(json.dumps([_payload(), _payload()]))
@@ -194,7 +194,7 @@ def test_build_url_names_every_return_field_because_defaults_are_not_additive():
     """return_fields replaces most of the default column set rather than adding to
     it, so a query that omits status/disease_site loses them even though a bare
     call would have included them."""
-    from ctm.transformers.ddots_to_raw import DEFAULT_RETURN_FIELDS, build_url
+    from ctm.trials.sources.ddots.to_raw import DEFAULT_RETURN_FIELDS, build_url
 
     url = build_url("KEY", "SECRET")
 
@@ -210,7 +210,7 @@ def test_build_url_omits_the_status_filter_when_asked():
     the names inside return_fields, so a substring test always passes."""
     import urllib.parse
 
-    from ctm.transformers.ddots_to_raw import build_url
+    from ctm.trials.sources.ddots.to_raw import build_url
 
     def params(url):
         return urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
@@ -227,7 +227,7 @@ def test_build_url_hospital_scoping():
     entity="sparrow-api". Defaults to one hospital; can be deliberately unscoped."""
     import urllib.parse
 
-    from ctm.transformers.ddots_to_raw import DEFAULT_HOSPITAL_ID, build_url
+    from ctm.trials.sources.ddots.to_raw import DEFAULT_HOSPITAL_ID, build_url
 
     def params(url):
         return urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
@@ -246,7 +246,7 @@ def test_fetch_hospital_id_resolution_order(monkeypatch):
     fetch is never accidentally unscoped."""
     import urllib.parse
 
-    from ctm.transformers import ddots_to_raw
+    from ctm.trials.sources.ddots import to_raw as ddots_to_raw
 
     monkeypatch.setenv("DDOTS_API_KEY", "k")
     monkeypatch.setenv("DDOTS_SECRET_KEY", "s")
@@ -274,13 +274,13 @@ def test_fetch_hospital_id_resolution_order(monkeypatch):
 
 
 def test_cmd_trials_passes_the_hospital_id_flag_through(monkeypatch, tmp_path, fake_mongo):
-    from ctm.mm_cli import _cmd_trials
-    from ctm.transformers import ddots_to_raw
+    from ctm.cli.mm import _cmd_trials
+    from ctm.trials.sources.ddots import to_raw as ddots_to_raw
 
     captured = {}
     monkeypatch.setattr(ddots_to_raw, "fetch",
                         lambda **kw: captured.update(kw) or _payload())
-    monkeypatch.setattr("ctm.transformers.raw_ddots_to_ctml.fetch",
+    monkeypatch.setattr("ctm.trials.sources.ddots.to_ctml.fetch",
                         lambda nct_id: (_ for _ in ()).throw(ValueError("no ctgov in this test")))
 
     args = _trials_args("--out", str(tmp_path / "o.json"), "--ddots",
@@ -292,7 +292,7 @@ def test_cmd_trials_passes_the_hospital_id_flag_through(monkeypatch, tmp_path, f
 
 
 def test_fetch_requires_credentials(monkeypatch):
-    from ctm.transformers.ddots_to_raw import fetch
+    from ctm.trials.sources.ddots.to_raw import fetch
 
     monkeypatch.delenv("DDOTS_API_KEY", raising=False)
     monkeypatch.delenv("DDOTS_SECRET_KEY", raising=False)
@@ -308,7 +308,7 @@ def test_fetch_requires_credentials(monkeypatch):
 def test_fetch_never_leaks_the_secret_in_an_error(monkeypatch):
     """Credentials travel as query parameters, so an error carrying the URL would
     put the secret into logs and tracebacks."""
-    from ctm.transformers import ddots_to_raw
+    from ctm.trials.sources.ddots import to_raw as ddots_to_raw
 
     monkeypatch.setenv("DDOTS_API_KEY", "PUBLICKEY")
     monkeypatch.setenv("DDOTS_SECRET_KEY", "TOPSECRET")
@@ -330,7 +330,7 @@ def _trials_args(*argv):
     import sys as _sys
     from unittest.mock import patch
 
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     captured = {}
     with patch.object(mm_cli, "_cmd_trials", lambda a: captured.update(args=a)), \
@@ -342,7 +342,7 @@ def _trials_args(*argv):
 def test_bare_ddots_means_fetch_and_a_path_means_replay():
     """Optional-value flag: `--ddots` queries the API, `--ddots FILE` replays a
     saved response."""
-    from ctm.mm_cli import _DDOTS_FETCH
+    from ctm.cli.mm import _DDOTS_FETCH
 
     assert _trials_args("--out", "o.json", "--ddots").ddots == _DDOTS_FETCH
     assert _trials_args("--out", "o.json", "--ddots", "dump.json").ddots == "dump.json"
@@ -366,7 +366,7 @@ def test_cmd_trials_ddots_dump_produces_sparrow_api_trials(tmp_path, stub_ctgov,
     """
     import json as _json
 
-    from ctm.mm_cli import _cmd_trials
+    from ctm.cli.mm import _cmd_trials
 
     out = tmp_path / "o.json"
     _cmd_trials(_trials_args("--out", str(out), "--ddots", str(FIXTURE)))
@@ -390,7 +390,7 @@ def test_ddots_eligibility_is_stored_but_not_used_for_the_normalized_structure(
     """
     import json as _json
 
-    from ctm.mm_cli import _cmd_trials
+    from ctm.cli.mm import _cmd_trials
 
     out = tmp_path / "o.json"
     _cmd_trials(_trials_args("--out", str(out), "--ddots", str(FIXTURE)))

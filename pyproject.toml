@@ -56,18 +56,18 @@ dev = [
 ]
 
 [project.scripts]
-ctm-mm = "ctm.mm_cli:main"
-ctm-report = "ctm.report_cli:main"
-ctm-status = "ctm.status_cli:main"
-ctm-match = "ctm.match_cli:main"
-ctm-pipeline = "ctm.pipeline_cli:main"
-ctm-apply-edits = "ctm.apply_edits_cli:main"
-ctm-review = "ctm.review_cli:main"
-ctm-trials-report = "ctm.trials_report_cli:main"
-ctm-load-patients = "ctm.load_patients_cli:main"
-ctm-fetch = "ctm.fetch_cli:main"
-ctm-meta = "ctm.meta_cli:main"
-ctm-llm = "ctm.llm_cli:main"
+ctm-mm = "ctm.cli.mm:main"
+ctm-report = "ctm.cli.report:main"
+ctm-status = "ctm.cli.status:main"
+ctm-match = "ctm.cli.match:main"
+ctm-pipeline = "ctm.cli.pipeline:main"
+ctm-apply-edits = "ctm.cli.apply_edits:main"
+ctm-review = "ctm.cli.review:main"
+ctm-trials-report = "ctm.cli.trials_report:main"
+ctm-load-patients = "ctm.cli.load_patients:main"
+ctm-fetch = "ctm.cli.fetch:main"
+ctm-meta = "ctm.cli.meta:main"
+ctm-llm = "ctm.cli.llm:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ctm"]

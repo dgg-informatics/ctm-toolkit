@@ -10,7 +10,7 @@ import logging
 
 from test_mm_cli_trials_pipeline import _filter_args, _master_row, _three_bucket_case
 
-from ctm.transformers.filter_trials import leaf_counts, match_level
+from ctm.trials.filter import leaf_counts, match_level
 
 
 def _events(caplog, name):
@@ -22,7 +22,7 @@ def _events(caplog, name):
 def test_trials_diff_separates_new_from_changed_and_names_them(tmp_path, fake_mongo, caplog):
     import json
 
-    from ctm.mm_cli import _cmd_trials_diff
+    from ctm.cli.mm import _cmd_trials_diff
 
     master, new, args = _three_bucket_case(tmp_path)
     # An existing trial whose eligibility changed, next to the brand-new 2021.070.
@@ -48,7 +48,7 @@ def test_trials_diff_separates_new_from_changed_and_names_them(tmp_path, fake_mo
 
 def test_trials_diff_stored_statuses_are_unchanged(tmp_path, fake_mongo):
     """Logging only: a new trial is still diff_status "changed" in 02."""
-    from ctm.mm_cli import _cmd_trials_diff
+    from ctm.cli.mm import _cmd_trials_diff
 
     _, _, args = _three_bucket_case(tmp_path)
     _cmd_trials_diff(args)
@@ -59,7 +59,7 @@ def test_trials_diff_stored_statuses_are_unchanged(tmp_path, fake_mongo):
 # ── trials.filtered ──────────────────────────────────────────────────────────
 
 def test_trials_filtered_counts_match_levels(fake_mongo, caplog):
-    from ctm.mm_cli import _cmd_trials_filter
+    from ctm.cli.mm import _cmd_trials_filter
 
     genomic = _master_row("amc", "NCT1", ["A"], "a" * 64)
     genomic["treatment_list"] = {"step": [{"match": [{"genomic": {"hugo_symbol": "BRAF"}}]}]}
@@ -92,7 +92,7 @@ def test_llm_autofill_event_describes_the_clause(fake_mongo, monkeypatch, caplog
     from test_autofill_ctml import AGE, _auto, _cli_trial
 
     from ctm import db as ctm_db
-    from ctm import llm_cli
+    from ctm.cli import llm as llm_cli
 
     monkeypatch.setattr(llm_cli, "load_env", lambda: None)
     fake_mongo["collections"] = {ctm_db.LLM_GENOMIC_COLLECTION: [_cli_trial()]}

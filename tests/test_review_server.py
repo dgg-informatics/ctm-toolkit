@@ -1,4 +1,4 @@
-"""ctm-review's lookup, batch apply and HTTP API (src/ctm/review_server.py)."""
+"""ctm-review's lookup, batch apply and HTTP API (src/ctm/review/server.py)."""
 import copy
 import json
 import subprocess
@@ -8,8 +8,8 @@ import pytest
 from bson import ObjectId
 from mongo_doubles import FakeCollection
 
-from ctm.review import MARKER
-from ctm.review_server import (
+from ctm.review.actions import MARKER
+from ctm.review.server import (
     ReviewContext,
     apply_batch,
     find_trial,
@@ -212,7 +212,7 @@ def server():
     import threading
     from http.server import ThreadingHTTPServer
 
-    from ctm.review_server import make_handler
+    from ctm.review.server import make_handler
 
     ctx = _ctx()
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(ctx))
@@ -271,7 +271,7 @@ def test_http_routes(server):
 
 
 def test_review_cli_defaults():
-    from ctm.review_cli import build_parser
+    from ctm.cli.review import build_parser
 
     args = build_parser().parse_args([])
     assert args.port == 8765 and args.db is None

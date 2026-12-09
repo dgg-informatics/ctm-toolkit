@@ -17,13 +17,13 @@ PRINT_ALLOWLIST = {
     # The one genuine data channel: `ctm-mm patients` with no --out writes the
     # JSON bundle to stdout for a pipe to consume. Logging goes to stderr and the
     # file; this must stay a plain write.
-    ("mm_cli.py", "json_str"),
+    ("cli/mm/patients.py", "json_str"),
     # Logging cannot report its own failure through logging.
     ("logging_config.py", "disabled"),
     # ctm-status's inventory is the command's output, in both forms. Output goes
     # to stdout; only diagnostics about it go through logging.
-    ("status_cli.py", "_render"),
-    ("status_cli.py", "json.dumps"),
+    ("cli/status.py", "_render"),
+    ("cli/status.py", "json.dumps"),
 }
 
 
@@ -41,7 +41,7 @@ def test_no_new_prints_in_src():
     never reaches the run log, and under cron nothing captures stdout."""
     offenders = []
     for path, node, segment in _print_calls():
-        if not any(path.name == name and token in segment
+        if not any(path.relative_to(SRC).as_posix() == name and token in segment
                    for name, token in PRINT_ALLOWLIST):
             offenders.append(f"{path.relative_to(SRC)}:{node.lineno}  {segment[:70]}")
     assert not offenders, (
@@ -61,9 +61,14 @@ def test_modules_do_not_configure_logging_themselves():
     assert not offenders, f"logging.basicConfig outside logging_config: {offenders}"
 
 
-@pytest.mark.parametrize("cli", [
-    "mm_cli.py", "llm_cli.py", "report_cli.py", "fetch_cli.py", "meta_cli.py",
-])
+# One entry point per ctm-* command: cli/<name>.py, or cli/<name>/__init__.py for a
+# command split across modules (ctm-mm).
+ENTRY_POINTS = sorted(
+    [p.relative_to(SRC / "cli").as_posix() for p in (SRC / "cli").glob("*.py") if p.name != "__init__.py"]
+    + [p.relative_to(SRC / "cli").as_posix() for p in (SRC / "cli").glob("*/__init__.py")])
+
+
+@pytest.mark.parametrize("cli", ENTRY_POINTS)
 def test_every_entry_point_configures_logging_and_loads_env(cli):
     """`load_env()` before `configure_logging()`: .env carries the CTM_LOG_*
     settings, so a server that puts them there must be read first.
@@ -72,7 +77,7 @@ def test_every_entry_point_configures_logging_and_loads_env(cli):
     — `ctm-report --all` read MONGO_* straight from os.environ and failed for
     anyone whose values lived in .env, which is where the README puts them.
     """
-    source = (SRC / cli).read_text()
+    source = (SRC / "cli" / cli).read_text()
     assert "configure_logging(" in source
     assert "load_env()" in source
 

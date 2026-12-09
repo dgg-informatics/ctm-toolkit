@@ -45,7 +45,7 @@ class _Response(io.BytesIO):
 
 
 def _stub_feed(monkeypatch, body: str, urls: list | None = None):
-    from ctm.transformers import amc_xml_to_raw
+    from ctm.trials.sources.amc import to_raw as amc_xml_to_raw
 
     def _urlopen(url, timeout=None):
         if urls is not None:
@@ -57,7 +57,7 @@ def _stub_feed(monkeypatch, body: str, urls: list | None = None):
 
 def test_parse_shares_one_timestamp_across_the_whole_pull():
     """One pull is one moment; per-trial microseconds would imply otherwise."""
-    from ctm.transformers.amc_xml_to_raw import parse
+    from ctm.trials.sources.amc.to_raw import parse
 
     trials = parse(ET.fromstring(XML))
 
@@ -69,14 +69,14 @@ def test_parse_shares_one_timestamp_across_the_whole_pull():
 def test_parse_accepts_an_explicit_timestamp():
     """A local export's real age is not knowable from its contents, so a caller
     that does know can supply it."""
-    from ctm.transformers.amc_xml_to_raw import parse
+    from ctm.trials.sources.amc.to_raw import parse
 
     when = datetime(2026, 8, 3, 14, 36, tzinfo=UTC)
     assert all(t.fetched_at == when for t in parse(ET.fromstring(XML), fetched_at=when))
 
 
 def test_fetch_uses_the_octsu_feed_by_default(monkeypatch):
-    from ctm.transformers.amc_xml_to_raw import FEED_URL, fetch
+    from ctm.trials.sources.amc.to_raw import FEED_URL, fetch
 
     urls = []
     _stub_feed(monkeypatch, XML, urls)
@@ -92,7 +92,7 @@ def test_fetch_uses_the_octsu_feed_by_default(monkeypatch):
 
 def test_fetch_honours_the_url_override(monkeypatch):
     """Needed to point at a staging copy without editing code."""
-    from ctm.transformers.amc_xml_to_raw import fetch
+    from ctm.trials.sources.amc.to_raw import fetch
 
     urls = []
     _stub_feed(monkeypatch, XML, urls)
@@ -108,7 +108,7 @@ def test_fetch_honours_the_url_override(monkeypatch):
 def test_fetch_reports_a_transport_failure_with_the_url(monkeypatch):
     """Unauthenticated feed, so unlike DDOTS the URL is safe to name — and naming
     it is the difference between a usable error and a mystery."""
-    from ctm.transformers import amc_xml_to_raw
+    from ctm.trials.sources.amc import to_raw as amc_xml_to_raw
 
     monkeypatch.delenv("AMC_FEED_URL", raising=False)
     monkeypatch.setattr(amc_xml_to_raw.urllib.request, "urlopen",
@@ -121,7 +121,7 @@ def test_fetch_reports_a_transport_failure_with_the_url(monkeypatch):
 def test_fetch_reports_unparseable_xml_distinctly(monkeypatch):
     """Malformed markup would otherwise surface as a bare ParseError with no
     indication of where it came from."""
-    from ctm.transformers import amc_xml_to_raw
+    from ctm.trials.sources.amc import to_raw as amc_xml_to_raw
 
     # Genuinely malformed: unclosed <br>, as a real HTML error page tends to be.
     _stub_feed(monkeypatch, "<html><body>503 Service Unavailable<br></body></html>")
@@ -133,7 +133,7 @@ def test_fetch_reports_unparseable_xml_distinctly(monkeypatch):
 def test_fetch_rejects_well_formed_xml_that_is_not_the_feed(monkeypatch):
     """The dangerous case: an error page can be *valid* XML. It parses, contains no
     <PROTOCOL>, and would yield zero trials indistinguishably from an empty feed."""
-    from ctm.transformers import amc_xml_to_raw
+    from ctm.trials.sources.amc import to_raw as amc_xml_to_raw
 
     _stub_feed(monkeypatch, "<html><body>503 Service Unavailable</body></html>")
 
@@ -144,7 +144,7 @@ def test_fetch_rejects_well_formed_xml_that_is_not_the_feed(monkeypatch):
 
 def test_load_stays_tolerant_of_an_empty_local_export(tmp_path):
     """An empty file is the caller's own, unlike whatever a server chose to send."""
-    from ctm.transformers.amc_xml_to_raw import load
+    from ctm.trials.sources.amc.to_raw import load
 
     path = tmp_path / "empty.xml"
     path.write_text("<PROTOCOL_SUMMARY></PROTOCOL_SUMMARY>")
@@ -155,7 +155,7 @@ def test_load_stays_tolerant_of_an_empty_local_export(tmp_path):
 def test_fetch_timestamp_precedes_the_parse(monkeypatch):
     """Stamped before the request, so it marks when data was asked for rather than
     how long parsing took."""
-    from ctm.transformers.amc_xml_to_raw import fetch
+    from ctm.trials.sources.amc.to_raw import fetch
 
     _stub_feed(monkeypatch, XML)
     before = datetime.now(tz=UTC)
@@ -171,7 +171,7 @@ def _trials_args(*argv):
     import sys as _sys
     from unittest.mock import patch
 
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     captured = {}
     with patch.object(mm_cli, "_cmd_trials", lambda a: captured.update(args=a)), \
@@ -181,7 +181,7 @@ def _trials_args(*argv):
 
 
 def test_bare_amc_means_fetch_and_a_path_means_read():
-    from ctm.mm_cli import _AMC_FETCH
+    from ctm.cli.mm import _AMC_FETCH
 
     assert _trials_args("--out", "o.json", "--amc").amc == _AMC_FETCH
     assert _trials_args("--out", "o.json", "--amc", "amc.xml").amc == "amc.xml"
@@ -196,7 +196,7 @@ def test_omitting_amc_does_not_fetch():
 def test_cmd_trials_bare_amc_fetches_the_feed(tmp_path, monkeypatch, fake_mongo):
     import json
 
-    from ctm.mm_cli import _cmd_trials
+    from ctm.cli.mm import _cmd_trials
 
     _stub_feed(monkeypatch, XML)
     out = tmp_path / "o.json"

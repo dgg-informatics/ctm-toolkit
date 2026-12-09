@@ -3,8 +3,8 @@ import copy
 import json
 from types import SimpleNamespace
 
-from ctm.transformers.clinical_ctml import draft_clinical
-from ctm.transformers.genomic_ctml import draft_genomic
+from ctm.curation.clinical_ctml import draft_clinical
+from ctm.curation.genomic_ctml import draft_genomic
 
 HER2 = "HER2-positive breast cancer"
 AGE = "Age >= 18"

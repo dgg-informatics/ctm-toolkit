@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ctm.llm_cli import _confirm_cold_cache
+from ctm.cli.llm import _confirm_cold_cache
 
 CACHE = Path("/tmp/does-not-matter.json")
 

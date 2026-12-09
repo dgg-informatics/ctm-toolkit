@@ -1,10 +1,10 @@
-"""Tests for ctm-mm load — patient-data ingestion (patient_load.py + _cmd_load)."""
+"""Tests for ctm-mm load — patient-data ingestion (patients/load.py + _cmd_load)."""
 import json
 
 import pytest
 from bson import ObjectId
 
-from ctm.patient_load import export_to_disk, prepare
+from ctm.patients.load import export_to_disk, prepare
 
 PAYLOAD = {
     "clinical": [
@@ -69,7 +69,7 @@ def test_prepare_tolerates_missing_or_bad_birthdate():
 def test_ensure_matchengine_clinical_is_idempotent():
     from datetime import datetime
 
-    from ctm.patient_load import ensure_matchengine_clinical
+    from ctm.patients.load import ensure_matchengine_clinical
 
     docs = [{"SAMPLE_ID": "pt_1", "BIRTH_DATE": "1957-04-28"}]
     ensure_matchengine_clinical(docs)
@@ -138,7 +138,7 @@ def _load_args(**over):
 
 
 def test_cmd_load_writes_dated_and_latest_collections(tmp_path, monkeypatch):
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     pt_file = tmp_path / "pts.json"
     pt_file.write_text(json.dumps(PAYLOAD))
@@ -161,7 +161,7 @@ def test_cmd_load_writes_dated_and_latest_collections(tmp_path, monkeypatch):
 
 
 def test_cmd_load_errors_without_patient_db(tmp_path, monkeypatch):
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     pt_file = tmp_path / "pts.json"
     pt_file.write_text(json.dumps(PAYLOAD))

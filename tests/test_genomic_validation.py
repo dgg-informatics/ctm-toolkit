@@ -3,7 +3,7 @@ import logging
 
 import pytest
 
-from ctm.transformers.genomic_ctml import validate_genomic_node
+from ctm.curation.genomic_ctml import validate_genomic_node
 
 
 def g(**fields):
@@ -152,7 +152,7 @@ def test_wildtype_null_means_status_known_either_result():
     """2026-11-04: "TP53 gene mutation analysis performed at any CLIA-approved lab".
     No WILDTYPE in the query matches tested patients with either result (a wildtype
     result is a doc with WILDTYPE true); untested patients still don't match."""
-    from ctm.transformers.genomic_ctml import validate_genomic_node
+    from ctm.curation.genomic_ctml import validate_genomic_node
     for category in ("Mutation", "Copy Number Variation"):
         node = {"genomic": {"hugo_symbol": "TP53", "variant_category": category, "wildtype": None}}
         assert validate_genomic_node(node) == \

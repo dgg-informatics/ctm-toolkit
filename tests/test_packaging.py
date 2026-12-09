@@ -33,7 +33,7 @@ def test_knowledge_base_ships_with_the_package():
     assert DEFAULT_KB_PATH.is_relative_to(PACKAGE_ROOT)
     assert DEFAULT_KB_PATH.is_file()
 
-    from ctm.transformers.llm_common import load_known_genes
+    from ctm.curation.llm_common import load_known_genes
 
     assert len(load_known_genes(DEFAULT_KB_PATH)) > 0
 
@@ -122,7 +122,7 @@ def test_every_included_template_is_present():
 
 def test_review_page_ships_with_the_package():
     """ctm-review serves this from an installed wheel, not from a checkout."""
-    from ctm.review_server import REVIEW_PAGE
+    from ctm.review.server import REVIEW_PAGE
 
     assert REVIEW_PAGE.is_relative_to(PACKAGE_ROOT)
     assert REVIEW_PAGE.is_file()

@@ -11,8 +11,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from mongo_doubles import FakeClient, FakeCollection, FakeDatabase, docs_written_at
 
-from ctm import match_cli
-from ctm.pipeline_state import MATCH_STATE_ID, STATE_COLLECTION
+from ctm.cli import match as match_cli
+from ctm.pipeline.state import MATCH_STATE_ID, STATE_COLLECTION
 
 NOW = datetime.now(tz=UTC)
 LAST_WEEK = NOW - timedelta(days=7)
@@ -58,8 +58,8 @@ def wired(monkeypatch, tmp_path):
             calls.get("produces", []))
         return 0
 
-    monkeypatch.setattr("ctm.mm_cli._cmd_match_prep", _fake_match_prep)
-    monkeypatch.setattr("ctm.report_cli._run_from_mongo",
+    monkeypatch.setattr("ctm.cli.mm._cmd_match_prep", _fake_match_prep)
+    monkeypatch.setattr("ctm.cli.report._run_from_mongo",
                         lambda a, p: calls["reports"].append(a))
     monkeypatch.setenv("MATCH_EXPORT_DIR", str(tmp_path / "matches"))
     monkeypatch.setenv("REPORT_EXPORT_DIR", str(tmp_path / "reports"))
@@ -184,7 +184,7 @@ def test_state_is_written_after_a_successful_run(wired, monkeypatch):
 def test_a_matchengine_failure_leaves_state_untouched(wired, monkeypatch):
     """Otherwise the watermark says done while no usable match exists, and the
     next run would skip instead of retrying."""
-    monkeypatch.setattr("ctm.mm_cli._cmd_match_prep", lambda a: 3)
+    monkeypatch.setattr("ctm.cli.mm._cmd_match_prep", lambda a: 3)
     client = _client()
     with pytest.raises(SystemExit) as excinfo:
         _run(client, _args(), monkeypatch, wired)
@@ -196,7 +196,7 @@ def test_a_report_failure_leaves_state_untouched(wired, monkeypatch):
     def _boom(a, p):
         raise SystemExit(1)
 
-    monkeypatch.setattr("ctm.report_cli._run_from_mongo", _boom)
+    monkeypatch.setattr("ctm.cli.report._run_from_mongo", _boom)
     client = _client()
     with pytest.raises(SystemExit):
         _run(client, _args(), monkeypatch, wired)
@@ -242,7 +242,7 @@ def test_min_match_level_defaults_to_two(monkeypatch):
     clinician reads. match-prep's own default stays 0; this is the clinical one."""
     import sys
 
-    from ctm import match_cli as mc
+    from ctm.cli import match as mc
 
     captured = {}
     monkeypatch.setattr(mc, "_run", lambda a: captured.update(args=a) or 0)

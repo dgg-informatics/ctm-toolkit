@@ -418,7 +418,7 @@ Ending output (2 files): [**patient_clinical.json**, **patient_genomic.json**]
    2. report_metadata: one row per lab report. `report_date` (the date on the report) is **required** — a report with a blank or unparseable date is skipped, along with its findings, and an error names it in the log. Each genomic doc carries its report's date as `REPORT_DATE`. Among a patient's genomic docs with the same gene, `variant_category` and protein change, only those from the most recent `report_date` go to matching (reports on the same date are all kept). Every row, including the older ones, stays in patient_data under `reports[].findings`.
    3. `*_findings` sheets — one row per genomic finding. The sheets the parser reads are `tempus_findings`, `caris_findings`, `ambry_findings`, `amc_ngs_findings`, `boston_gene_findings`, `mayo_findings`, `henry_ford_findings`, `guardant360_findings`, `foundation_findings`, `abbott_findings`, `invitae_findings`, `myriad_findings`, and `neo_findings`. 
    
-   The authoritative list is `FINDING_SHEETS`/`SHEET_NORMALIZERS` in `src/ctm/transformers/normalize_manual.py`; `tests/test_template_sheets.py` fails if the reference workbook drifts from it. Every findings sheet shares the same core columns (plus the `pt_uuid`/`report_uuid` join keys); any other column on a sheet is captured verbatim into the finding's `raw` dict, so nothing is lost:
+   The authoritative list is `FINDING_SHEETS`/`SHEET_NORMALIZERS` in `src/ctm/patients/sources/workbook/normalize.py`; `tests/test_template_sheets.py` fails if the reference workbook drifts from it. Every findings sheet shares the same core columns (plus the `pt_uuid`/`report_uuid` join keys); any other column on a sheet is captured verbatim into the finding's `raw` dict, so nothing is lost:
 
       | Column | Meaning |
       |---|---|
@@ -1076,9 +1076,21 @@ the page. Output is written to `./output/` relative to where you run the command
   - `static/report.css` — shared styling, including the `@page` rule for PDF page size/margins
   - `content/methods.json` — the Methods prose rendered into every report
   - `refs/` — gene/variant knowledge base used by `ctm-llm genomic`, and the reviewed disease-site → OncoTree table used by `ctm-llm clinical`
-  - `paths.py` — resolves packaged reference data and the per-user cache directory
-  - `reports/builder.py` — loads JSON data and renders the Jinja2 template to HTML
-  - `report_cli.py` — the `ctm-report` CLI; builds a PDF or serves a live-reload preview
+  - `db.py`, `paths.py`, `logging_config.py` — shared plumbing: Mongo config, packaged
+    reference data + the per-user cache directory, and the JSON run log
+  - `cli/` — one module per `ctm-*` command (`ctm-mm` → `cli/mm.py`). Argument parsing and
+    wiring only; the work lives in the domain packages below
+  - `pipeline/` — `stages.py` (the `Stage` runner the wrapper commands share) and `state.py`
+  - `trials/` — trial lifecycle (diff/merge), `filter.py` (07 dedupe), the weekly report, and
+    `sources/<source>/` with a `to_raw.py` + `to_ctml.py` pair per trial source
+    (ctgov, amc, ddots, sparrow, west). A new source is a new folder
+  - `curation/` — the `ctm-llm` stages (clinical, genomic, autofill) and the helpers they share
+  - `patients/` — `sources/workbook/` and `sources/straylight/` (each a reader + normalizer),
+    `to_matchminer.py` and `load.py`
+  - `match/` — match-prep (the frozen match db)
+  - `review/` — `ctm-review`: pure actions plus the HTTP server (its page is `static/review.html`)
+  - `reports/` — `builder.py` loads JSON data and renders the Jinja2 template to HTML
+  - `schemas/` — pydantic models for raw, normalized, matchminer and stored documents
 - `tests/fixtures/` — all mock data (see below)
 - `scripts/` — `create_default_views.js` creates the Compass views
 

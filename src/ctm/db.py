@@ -266,7 +266,7 @@ def stamp(doc: dict, stage: str, run_date: str, **extra) -> dict:
     unstamped trial, which is what makes the file outputs byte-identical to
     those from before Mongo integration.
     """
-    from ctm.trials_lifecycle import compute_trial_hash, trial_key
+    from ctm.trials.lifecycle import compute_trial_hash, trial_key
 
     stamped = strip_metadata(doc)
     stamped["trial_key"] = trial_key(doc)

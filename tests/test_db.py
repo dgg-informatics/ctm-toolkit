@@ -185,7 +185,7 @@ def test_stamp_recomputes_a_missing_trial_hash():
     be storable — trial_hash is the unique key. compute_trial_hash() is pure over
     _raw, so this reproduces what the upstream stage would have written."""
     from ctm.db import stamp
-    from ctm.trials_lifecycle import compute_trial_hash
+    from ctm.trials.lifecycle import compute_trial_hash
 
     trial = _amc_trial()
     assert "trial_hash" not in trial
@@ -420,8 +420,9 @@ def test_mongo_config_derives_dbname_when_unset_and_require_dbname_true(monkeypa
     """When MONGO_DBNAME is unset and require_dbname=True (the default), derive
     YYYY-MM-DD from today's date. This allows an unattended cron job to get
     a fresh database per run rather than failing on a missing env var."""
-    from ctm.db import mongo_config
     from datetime import date
+
+    from ctm.db import mongo_config
 
     _set_required(monkeypatch)
     monkeypatch.delenv("MONGO_DBNAME")
@@ -444,8 +445,9 @@ def test_mongo_config_uses_explicit_dbname_override(monkeypatch):
 
 def test_mongo_config_derives_dbname_when_set_to_empty_string(monkeypatch):
     """An empty string is treated as unset, so it derives the default."""
-    from ctm.db import mongo_config
     from datetime import date
+
+    from ctm.db import mongo_config
 
     _set_required(monkeypatch)
     monkeypatch.setenv("MONGO_DBNAME", "")

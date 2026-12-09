@@ -1,10 +1,10 @@
-"""ctm-review's pure tree and log functions (src/ctm/review.py)."""
+"""ctm-review's pure tree and log functions (src/ctm/review/actions.py)."""
 import copy
 from datetime import UTC, datetime
 
 import pytest
 
-from ctm.review import (
+from ctm.review.actions import (
     MARKER,
     apply_actions,
     build_review_docs,

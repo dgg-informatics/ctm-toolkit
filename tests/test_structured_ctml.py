@@ -7,10 +7,11 @@ only ctm-llm autofill-ctml writes the match clause.
 """
 from llm_fakes import QueuedClient
 
+from ctm.curation.clinical_ctml import draft_clinical
+from ctm.curation.structured_ctml import age_sex_suggestions, amc_categories_suggestion
 from ctm.schemas.raw.models import RawAMCTrial, RawCTGovTrial
-from ctm.transformers import raw_amc_to_ctml, raw_ctgov_to_ctml
-from ctm.transformers.clinical_ctml import draft_clinical
-from ctm.transformers.structured_ctml import age_sex_suggestions, amc_categories_suggestion
+from ctm.trials.sources.amc import to_ctml as raw_amc_to_ctml
+from ctm.trials.sources.ctgov import to_ctml as raw_ctgov_to_ctml
 
 CLINICAL_ROWS = {"eligibility.inclusion", "eligibility.exclusion", "_summary.long_title",
                  "_raw.minimum_age", "_raw.sex", "_raw.age_group", "_raw.conditions",
@@ -78,7 +79,7 @@ def test_amc_categories_diagnosis():
 
 
 def test_conditions_record():
-    from ctm.transformers.llm_common import conditions_suggestion
+    from ctm.curation.llm_common import conditions_suggestion
     s = conditions_suggestion({"_raw": _ctgov_raw()})
     assert s["source"] == "_raw.conditions"
     assert s["mapping_source"] == "keyword_oncotree_map"
