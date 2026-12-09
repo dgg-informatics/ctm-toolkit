@@ -9,7 +9,14 @@ from bson import ObjectId
 from mongo_doubles import FakeCollection
 
 from ctm.review import MARKER
-from ctm.review_server import ReviewContext, apply_batch, find_trial, fingerprint, trial_payload
+from ctm.review_server import (
+    ReviewContext,
+    apply_batch,
+    find_trial,
+    fingerprint,
+    trial_lists,
+    trial_payload,
+)
 
 LEAF = {"genomic": {"hugo_symbol": "KRAS", MARKER: "auto"}}
 
@@ -278,3 +285,18 @@ def test_http_validate_group_only_for_add(server):
         "ok": True, "node": {"and": [{"clinical": {"age_numerical": ">=18", MARKER: "manual"}}]}}
     status, raw = _req(port, "POST", "/api/validate-node", {"text": text})
     assert json.loads(raw)["ok"] is False
+
+
+def test_trial_lists():
+    runs = {"autofill": {"ran_at": "2026-11-24T07:00:00Z"}}
+    fresh = _row(_llm_curation={"stage_runs": runs})
+    old = _row(trial_key="NCT00000001", nct_id="NCT00000001", curated_by="manual-edit",
+               _llm_curation={"stage_runs": {"autofill": {"ran_at": "2026-10-01T07:00:00Z"}}})
+    lists = trial_lists(FakeCollection([fresh, old]), "2026-11-23")
+    assert lists["total"] == 2
+    assert [t["trial_key"] for t in lists["updated"]] == ["NCT01234567"]
+    assert lists["updated"][0] == {"trial_key": "NCT01234567", "nct_id": "NCT01234567",
+                                   "entity": "sparrow-api", "manual": False,
+                                   "drafted_at": "2026-11-24", "leaves": [0, 1]}
+    assert [t["trial_key"] for t in lists["auto"]] == ["NCT01234567"]
+    assert [t["trial_key"] for t in lists["manual"]] == ["NCT00000001"]

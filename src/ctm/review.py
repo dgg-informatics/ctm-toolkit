@@ -73,6 +73,16 @@ def iter_leaves(match: list) -> Iterator[tuple[str, dict]]:
     yield from walk(match or [], ["match"])
 
 
+def leaf_progress(treatment_list: dict | None) -> tuple[int, int]:
+    """``(reviewed, total)`` leaves across every step; reviewed = marked verified or manual."""
+    reviewed = total = 0
+    for step in (treatment_list or {}).get("step") or []:
+        for _, leaf in iter_leaves(step.get("match")):
+            total += 1
+            reviewed += next(iter(leaf.values())).get(MARKER) in (VERIFIED, MANUAL)
+    return reviewed, total
+
+
 def without_marker(leaf: dict) -> dict:
     return {kind: {k: v for k, v in fields.items() if k != MARKER}
             for kind, fields in leaf.items()}
