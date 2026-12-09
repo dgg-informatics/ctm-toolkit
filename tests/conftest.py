@@ -1,6 +1,6 @@
 """Shared fixtures. Keeps the suite offline and deterministic.
 
-The West and Sparrow transformers only get an NCT number from their Excel sheet;
+The West and DDOTS transformers only get an NCT number from their source;
 the trial content comes from a live ClinicalTrials.gov call. Tests replace that
 call with canned responses from tests/fixtures/clinicaltrial_gov/.
 
@@ -73,7 +73,6 @@ def stub_ctgov(monkeypatch):
     # does `from .ctgov_to_raw import fetch` needs its own entry here — a missing
     # one shows up as no_network's "attempted a real network call".
     monkeypatch.setattr("ctm.trials.sources.west.to_ctml.fetch", _fetch)
-    monkeypatch.setattr("ctm.trials.sources.sparrow.to_ctml.fetch", _fetch)
     monkeypatch.setattr("ctm.trials.sources.ddots.to_ctml.fetch", _fetch)
     return _fetch
 

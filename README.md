@@ -9,7 +9,7 @@ This repo prepares data from various sources to integrate with popular open-sour
 | `ctm-mm patients` | Excel workbook → MatchMiner-compatible `{clinical, genomic, extras}` JSON |
 | `ctm-mm load` | Ingest a `ctm-mm patients` JSON into the patient database (clinical + genomic + patient_data) |
 | `ctm-mm match-prep` | Assemble a frozen `<date>_match` db (trials + patients) for matchengine; `--run` to also match |
-| `ctm-mm trials` | AMC feed or XML / DDOTS API / Sparrow XLSX / West XLSX / CTGov JSON → CTML-staged trial JSON |
+| `ctm-mm trials` | AMC feed or XML / DDOTS API (Sparrow) / West XLSX / CTGov JSON → CTML-staged trial JSON |
 | `ctm-mm trials-diff` | Split a fresh normalization into unchanged / changed / deleted vs. the previous master |
 | `ctm-mm trials-merge` | Merge carried-forward and freshly-curated trials into a new dated master |
 | `ctm-mm trials-filter` | Derive one deduplicated trial per NCT/protocol from the master, for matching |
@@ -46,8 +46,8 @@ filled-in workbook, it is PHI.
 #### Clinical Trial Data Prep
 
 ```bash
-# Step 2: Normalize trial data from AMC's XML, Sparrow/West's XLSX, and/or ClinicalTrials.gov JSON
-ctm-mm trials --amc <amc_trials.xml> --sparrow <sparrow.xlsx> --west <west.xlsx> --out trials.json
+# Step 2: Normalize trial data from AMC's XML, DDOTS (Sparrow), West's XLSX, and/or ClinicalTrials.gov JSON
+ctm-mm trials --amc <amc_trials.xml> --ddots --west <west.xlsx> --out trials.json
 ```
 
 **Note: We can also fetch trials directly from ClinicalTrials.gov without any template:**
@@ -112,9 +112,8 @@ ctm-mm trials --ddots ddots-dump.json --out normalized.json   # replay a saved r
 Both forms behave identically after the fetch: the NCT number from each DDOTS
 protocol is resolved against ClinicalTrials.gov, which supplies all clinical
 content **including eligibility**, and the full DDOTS payload is stored under
-`_raw._ddots`. Trials get `entity = "sparrow-api"`, distinct from the legacy
-`--sparrow` sheet path's `"sparrow"`, so both can run during the migration and a
-trial's provenance is unambiguous.
+`_raw._ddots`. Trials get `entity = "sparrow-api"`. DDOTS is the only Sparrow
+source: the old `--sparrow` Excel path was removed on 2026-12-09.
 
 > [!NOTE]
 > DDOTS eligibility text is stored but deliberately **not** used for the normalized
@@ -361,7 +360,7 @@ After you fill out the template excel sheet, please be careful of:
 
 #### Clinical Trial Data
 
-Clinical trial data comes from automated sources for AMC and Sparrow. For AMC, an export of the OnCORE database is retrieved in the form of an XML file. For Sparrow, an Excel document is emailed each month.
+Clinical trial data comes from automated sources for AMC and Sparrow. For AMC, an export of the OnCORE database is retrieved in the form of an XML file. For Sparrow, the trial list is pulled from the DDOTS API (`ctm-mm trials --ddots`).
 
 For UMH-West, an Excel sheet is emailed in a format that is incomplete and requires manual processing immediately, so we re-record West trial data into our own sheet rather than consuming the file we receive as-is.
 
@@ -372,7 +371,7 @@ in `tests/fixtures/`:
 | Source | Fixture |
 |---|---|
 | AMC (OnCORE XML) | `test-trials-amc-v0.0.1.xml` |
-| Sparrow (XLSX) | `test-trials-sparrow-v0.0.1.xlsx` |
+| Sparrow (DDOTS API response) | `ddots-protocol-response.json` |
 | UMH-West (XLSX) | `test-trials-west-v0.0.1.xlsx` |
 | ClinicalTrials.gov API responses | `clinicaltrial_gov/NCT*.json` |
 
@@ -460,13 +459,13 @@ Ending output (2 files): [**patient_clinical.json**, **patient_genomic.json**]
 
 ** Raw --> CTML-Normalized Trial Data**
 
-Starting input (3 files): [**amc-trials.xml**, **sparrow-trials.xlsx**, **west-trials.xlsx**] (raw source from entities)
+Starting input: [**amc-trials.xml**, the DDOTS API, **west-trials.xlsx**] (raw source from entities)
 Ending output (1 file): **all-trials-llm-edited.json**
 
-This process is much more complex since we have 4 data sources (Sparrow, West, AMC, and ClinicalTrials.gov)
+This process is much more complex since we have 4 data sources (DDOTS/Sparrow, West, AMC, and ClinicalTrials.gov)
 
-1. For AMC, West, and Sparrow you can point to their corresponding XML or XLSX file to create a structure very similar to Matchminer:
-   1. `$ ctm-mm trials --amc trials-amc.xml --sparrow trials-sparrow.xlsx --west trials-west.xlsx --out trials-all-normalized.json`
+1. For AMC and West you can point to their XML or XLSX file, and `--ddots` pulls Sparrow's list, to create a structure very similar to Matchminer:
+   1. `$ ctm-mm trials --amc trials-amc.xml --ddots --west trials-west.xlsx --out trials-all-normalized.json`
    1. Also stores the verbatim source records in `00_raw_trials` and the normalization in `01_normalized_trials`, keyed on the same `trial_hash` so the two join. `--no-disk` skips the JSON file.
    2. Above produces what we call a **staging file:** a .JSON file that is very similar to Clinical Trial Markup Language (CTML) format, but it is staged to be more suitable for the next LLM stage
 2. Next, we run the LLM (UMGPT) on the above *staged file* to help us automate our conversion from raw to CTML-formatted data
@@ -481,7 +480,7 @@ This process is much more complex since we have 4 data sources (Sparrow, West, A
 > `$ ctm-fetch --nct NCT03067181 --output nct-raw.json`  # fetch clinical trials and download raw JSON
 > You can also normalize the data in 1 step:
 > `$ ctm-fetch --nct NCT03067181 --output nct-raw.json --fmt-mm`  # fetch clinical trials and download NORMALIZED JSON
-> If you have a raw JSON doc from clinicaltrials.gov, you can normalize it with the same command as you'd normalize AMC/Sparrow/West trials:
+> If you have a raw JSON doc from clinicaltrials.gov, you can normalize it with the same command as you'd normalize AMC/DDOTS/West trials:
 > `$ ctm-mm trials --ct <raw-ctgov.json> --out to-normalized.json`
 
 ### Updating Trials
@@ -707,8 +706,8 @@ newest (`cp -p` preserves the original). When more than one candidate is present
 the choice is logged, and `--dry-run` prints it before anything runs.
 
 **Who curated a master row** is `curated_by`: `auto` (the weekly pipeline, AI
-only), `manual-edit` (`ctm-apply-edits`), or `manual-curation` (the pre-2.6
-add-manual flow). When a weekly run replaces a `manual-edit` trial — its source
+only), `manual-edit` (`ctm-apply-edits`, or `ctm-mm add-manual` on its own), or
+`manual-curation` (rows from the pre-2.6 add-manual flow; nothing writes it now). When a weekly run replaces a `manual-edit` trial — its source
 changed, so the AI re-drafted it — merge logs
 `trials_merge.manual_edit_superseded` with the trial keys, as a warning, so it
 reaches the cron mail.
@@ -795,7 +794,7 @@ mongosh "mongodb://localhost:27018/<dated_db>" scripts/create_default_views.js
 ## Schemas
 
 **Schema levels:**
-- `schemas/raw/` - Source-faithful models: one per data source (PT Excel sheets, AMC XML, Sparrow XLSX, West XLSX, and CTGov API). Fields mirror source column names exactly.
+- `schemas/raw/` - Source-faithful models: one per data source (PT Excel sheets, AMC XML, DDOTS API, West XLSX, and CTGov API). Fields mirror source column names exactly.
 - `schemas/matchminer/` - MatchMiner-ready models.
   - Patient data (`MMClinical`, `MMGenomic`)
   - Normalized trial data (`ClinicalTrialNormalized`. Trial documents require manual curation of the match tree before loading into MatchMiner.
@@ -810,16 +809,16 @@ mongosh "mongodb://localhost:27018/<dated_db>" scripts/create_default_views.js
 | `protocol_no`    | Internal protocol number. Populated for AMC trials only; null for CTGov-sourced trials unless set manually.                                                    |
 | `nct_id`         | ClinicalTrials.gov identifier.                                                                                                                                 |
 | `status`         | Normalized status string: `open to accrual`, `closed to accrual`, or `suspended`.                                                                              |
-| `entity`         | Source tag: `amc`, `ctgov`, `sparrow`, or `west`.                                                                                                              |
+| `entity`         | Source tag: `amc`, `ctgov`, `sparrow-api` (DDOTS), or `west`.                                                                                                  |
 | `treatment_list` | CTML match tree. Contains `step → arm → match` nodes. This is what MatchMiner queries against.                                                                 |
 | `eligibility`    | Parsed inclusion/exclusion criteria with full nesting preserved. For reference only — not automatically wired into the match tree.                             |
 | `_summary`       | Display-friendly summary fields: phase, age group, sponsor, drugs, conditions, PI, etc.                                                                        |
-| `_raw`           | Complete source dump for zero data loss. Pattern B sources (Sparrow, West) also include a `_raw._sparrow` or `_raw._west` sub-key with the original Excel row. |
+| `_raw`           | Complete source dump for zero data loss. Pattern B sources (DDOTS, West) also include a `_raw._ddots` or `_raw._west` sub-key with the original source record. |
 
 ### Integration patterns
 
 - **Pattern A (AMC):** XML → raw schema → `ClinicalTrialNormalized` directly. No CTGov lookup.
-- **Pattern B (Sparrow, West):** Excel provides NCT IDs → each trial is fetched from CTGov → normalized via the CTGov pipeline → source metadata merged into `_raw`.
+- **Pattern B (DDOTS, West):** DDOTS or the West sheet provides NCT IDs → each trial is fetched from CTGov → normalized via the CTGov pipeline → source metadata merged into `_raw`.
 
 ### What is auto-populated vs. what needs manual curation
 
@@ -1004,7 +1003,7 @@ ruff check .    # lint
 ```
 
 The suite never reaches the network. An autouse fixture in `tests/conftest.py`
-blocks `urllib.request.urlopen`, and the West/Sparrow transformers — which
+blocks `urllib.request.urlopen`, and the West/DDOTS transformers — which
 normally fetch trial content from ClinicalTrials.gov — are pointed at canned
 responses in `tests/fixtures/clinicaltrial_gov/`.
 
@@ -1083,7 +1082,7 @@ the page. Output is written to `./output/` relative to where you run the command
   - `pipeline/` — `stages.py` (the `Stage` runner the wrapper commands share) and `state.py`
   - `trials/` — trial lifecycle (diff/merge), `filter.py` (07 dedupe), the weekly report, and
     `sources/<source>/` with a `to_raw.py` + `to_ctml.py` pair per trial source
-    (ctgov, amc, ddots, sparrow, west). A new source is a new folder
+    (ctgov, amc, ddots, west). A new source is a new folder
   - `curation/` — the `ctm-llm` stages (clinical, genomic, autofill) and the helpers they share
   - `patients/` — `sources/workbook/` and `sources/straylight/` (each a reader + normalizer),
     `to_matchminer.py` and `load.py`
@@ -1112,7 +1111,7 @@ or trial data** — names, MRNs, protocol numbers, and NCT IDs are all fabricate
 | `test-pts-v0.0.1.json` | Normalized patient collection — output of `ctm-mm patients` |
 | `test-trials-v0.0.1.json` | Fully curated trial collection, i.e. post-LLM and post-manual-review. This is what report tests need, since genomic and OncoTree criteria only exist after curation. |
 | `test-matches-v0.0.1.json` | `trial_match` collection, joined to the trials fixture by `protocol_no` |
-| `test-trials-{amc,sparrow,west}-v0.0.1.*` | Raw per-source samples, for normalization tests only |
+| `test-trials-{amc,west}-v0.0.1.*`, `ddots-protocol-response.json` | Raw per-source samples, for normalization tests only |
 | `clinicaltrial_gov/NCT*.json` | Canned ClinicalTrials.gov API responses, trimmed to the fields the transformers read, so tests run offline |
 
 

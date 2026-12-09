@@ -4,7 +4,6 @@ from .models import (
     RawFinding,
     RawPatientGeneral,
     RawReportMetadata,
-    RawSparrowTrial,
     RawWestTrial,
 )
 from .normalized import Finding, Patient, ReportMetadata
@@ -17,7 +16,6 @@ __all__ = [
     "RawFinding",
     "RawPatientGeneral",
     "RawReportMetadata",
-    "RawSparrowTrial",
     "RawWestTrial",
     "ReportMetadata",
 ]

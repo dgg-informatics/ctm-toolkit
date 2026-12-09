@@ -70,26 +70,6 @@ def _cmd_trials(args) -> None:
                   source="ctgov", count=len(raw_ct))
         trials.extend(ctgov_to_ctml(t) for t in raw_ct)
 
-    if args.sparrow:
-        from ctm.trials.sources.sparrow.to_ctml import to_ctml_dict as sparrow_to_ctml
-        from ctm.trials.sources.sparrow.to_raw import load as load_sparrow
-        sparrow_path = Path(args.sparrow)
-        if not sparrow_path.exists():
-            fail(f"file not found: {sparrow_path}")
-        log.info(f"Reading Sparrow XLSX {sparrow_path} ...")
-        raw_sparrow = load_sparrow(sparrow_path)
-        log_event(log, "trials.source",
-                  "  %d valid Sparrow trial(s) — fetching from ClinicalTrials.gov ...",
-                  len(raw_sparrow), source="sparrow", count=len(raw_sparrow))
-        for t in raw_sparrow:
-            try:
-                trials.append(sparrow_to_ctml(t))
-                log.info(f"    fetched {t.nct_id}")
-            except ValueError as exc:
-                log.warning(f"  {exc} (skipping)")
-            except Exception as exc:
-                log.warning(f"  failed to fetch {t.nct_id}: {exc} (skipping)")
-
     if args.ddots:
         from ctm.trials.sources.ddots import to_raw as ddots_to_raw
         from ctm.trials.sources.ddots.to_ctml import to_ctml_dict as ddots_to_ctml
@@ -167,7 +147,7 @@ def _cmd_trials(args) -> None:
                 log.warning(f"  failed to fetch {t.nct_id}: {exc} (skipping)")
 
     if not trials:
-        fail("no trials normalized (use --amc, --ct, --ddots, --sparrow, or --west)")
+        fail("no trials normalized (use --amc, --ct, --ddots, or --west)")
 
     from ctm.trials.lifecycle import compute_trial_hash
     for t in trials:
@@ -408,7 +388,7 @@ def _cmd_add_manual(args) -> None:
         # Envelope first (this stage's provenance), then sticky curation provenance.
         stamped = ctm_db.stamp(trial, "ctm-mm add-manual", run_date)
         stamped = ctm_db.stamp_curation(
-            stamped, curated_by=getattr(args, "curated_by", None) or ctm_db.CURATED_MANUAL,
+            stamped, curated_by=getattr(args, "curated_by", None) or ctm_db.CURATED_MANUAL_EDIT,
             curated_by_user=args.curated_by_user)
         ctm_db.upsert_doc(collection, stamped, ctm_db.DIFF_UNIQUE_KEY)
 

@@ -8,7 +8,7 @@ AUTOFILL_EXPORT_DIR (both overridable with --out, suppress with --no-disk).
 
 Usage:
   ctm-mm patients PATH/TO/patient_data.xlsx [options]
-  ctm-mm trials [--amc [XML]] [--ct JSON] [--ddots [JSON]] [--sparrow XLSX] [--west XLSX] [--out PATH]
+  ctm-mm trials [--amc [XML]] [--ct JSON] [--ddots [JSON]] [--west XLSX] [--out PATH]
   ctm-mm trials-diff [--new JSON] [--out-prefix PREFIX] [--master JSON] [--db NAME]
   ctm-mm trials-merge [--from COLLECTION] [--out JSON]
 
@@ -105,9 +105,6 @@ def build_parser() -> argparse.ArgumentParser:
                           help="Pull AMC trials from the OCTSU XML feed (override with "
                                "AMC_FEED_URL). Pass a path to read a local export instead")
     p_trials.add_argument("--ct", metavar="JSON", help="Path to ClinicalTrials.gov JSON (single study or search response)")
-    p_trials.add_argument("--sparrow", metavar="XLSX",
-                          help="Path to the Sparrow marketing trials Excel sheet (NCT numbers are "
-                               "resolved against ClinicalTrials.gov). Superseded by --ddots")
     # Optional value: bare --ddots queries the API, --ddots FILE replays a saved
     # response. Omitting it entirely still means "no sparrow-api trials this run",
     # so a forgotten flag never triggers a live pull.
@@ -186,9 +183,8 @@ def build_parser() -> argparse.ArgumentParser:
                               help="Curator account for provenance (default: the OS user; set this "
                                    "when running under a shared service account)")
     p_add_manual.add_argument("--curated-by", dest="curated_by", metavar="METHOD",
-                              default="manual-curation",
-                              help="Curation method recorded as curated_by (default: manual-curation; "
-                                   "ctm-apply-edits passes manual-edit)")
+                              default="manual-edit",
+                              help="Curation method recorded as curated_by (default: manual-edit)")
 
     p_trials_merge = sub.add_parser(
         "trials-merge",
@@ -196,7 +192,7 @@ def build_parser() -> argparse.ArgumentParser:
              "into 06_master_trials",
     )
     # Mongo flow (default): previous master from MONGO_MASTER_*; new curated from
-    # 05; deletions from 02_diff_trials. The file flags remain for the legacy path.
+    # 05; deletions from 02_diff_trials.
     p_trials_merge.add_argument("--db", metavar="NAME",
                                 help="Override MONGO_DBNAME (holds 05_manual_curated_trials and "
                                      "02_diff_trials for this run)")

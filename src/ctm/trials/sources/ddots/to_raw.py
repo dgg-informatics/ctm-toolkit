@@ -1,8 +1,7 @@
-"""Read the DDOTS /protocol endpoint → list[RawSparrowTrial].
+"""Read the DDOTS /protocol endpoint → list[RawDdotsTrial].
 
-DDOTS is Sparrow's protocol registry and replaces the hand-maintained marketing
-Excel sheet as the trial list. Clinical content still comes from
-ClinicalTrials.gov: see raw_sparrow_to_ctml, which is unchanged by this module.
+DDOTS is Sparrow's protocol registry and the one source of its trial list.
+Clinical content still comes from ClinicalTrials.gov: see ``ddots.to_ctml``.
 
 Three things about the payload shape drive this code.
 

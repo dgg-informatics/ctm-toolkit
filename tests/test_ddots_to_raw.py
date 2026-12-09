@@ -378,8 +378,6 @@ def test_cmd_trials_ddots_dump_produces_sparrow_api_trials(tmp_path, stub_ctgov,
     ddots_blob = trials[0]["_raw"]["_ddots"]
     assert ddots_blob["protocol_id"] in (1189, 2201)
     assert ddots_blob["status"] in ("PERMANENTLY CLOSED", "OPEN TO ACCRUAL")
-    # Kept apart from the legacy Excel blob so provenance is unambiguous.
-    assert "_sparrow" not in trials[0]["_raw"]
 
 
 def test_ddots_eligibility_is_stored_but_not_used_for_the_normalized_structure(

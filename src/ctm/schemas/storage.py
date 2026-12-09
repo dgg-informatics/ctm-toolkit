@@ -127,8 +127,8 @@ class CurationProvenance(BaseModel):
     kept out of ``METADATA_FIELDS``, so ``strip_metadata`` leaves them intact on
     read, and set only by ``add-manual`` — never re-stamped by a stage.
 
-    ``curated_by`` is the *method* (``"manual-curation"`` today, leaving room for
-    an automated path later); ``curated_by_user`` is the account that ran the
+    ``curated_by`` is the *method*: ``"auto"`` (the weekly pipeline),
+    ``"manual-edit"`` (a person changed it) or the pre-2.6 ``"manual-curation"``; ``curated_by_user`` is the account that ran the
     curation, from ``getpass.getuser()``. The pair supports "trials curated by a
     human in the last N months" without conflating it with the master's build date.
     """

@@ -260,8 +260,8 @@ def test_cmd_trials_diff_no_disk_suppresses_files_even_with_a_prefix(tmp_path, f
     assert len(fake_mongo["written"]["docs"]) == 3
 
 
-def test_cmd_trials_diff_keeps_both_copies_of_a_sparrow_west_nct_collision(tmp_path, fake_mongo):
-    """Sparrow and UMH-West both curate trials by NCT number and neither has a
+def test_cmd_trials_diff_keeps_both_copies_of_a_ddots_west_nct_collision(tmp_path, fake_mongo):
+    """DDOTS (sparrow-api) and UMH-West both curate trials by NCT number and neither has a
     protocol_no, so trial_key() returns the same id for both — 30 such pairs in
     the 03aug26 normalization. They are distinct source records (differing _raw,
     hence differing trial_hash), so both must survive rather than one clobbering
@@ -270,7 +270,7 @@ def test_cmd_trials_diff_keeps_both_copies_of_a_sparrow_west_nct_collision(tmp_p
 
     eligibility = {"inclusion": [], "exclusion": []}
     new = [
-        {"entity": "sparrow", "protocol_no": None, "nct_id": "NCT05812807",
+        {"entity": "sparrow-api", "protocol_no": None, "nct_id": "NCT05812807",
          "eligibility": eligibility, "treatment_list": {"step": []},
          "trial_hash": "a" * 64, "_raw": {"nct_id": "NCT05812807"}},
         {"entity": "west", "protocol_no": None, "nct_id": "NCT05812807",
@@ -287,8 +287,8 @@ def test_cmd_trials_diff_keeps_both_copies_of_a_sparrow_west_nct_collision(tmp_p
     _cmd_trials_diff(args)
 
     docs = fake_mongo["written"]["docs"]
-    assert len(docs) == 2, "both the sparrow and west copies must be stored"
-    assert {d["entity"] for d in docs} == {"sparrow", "west"}
+    assert len(docs) == 2, "both the sparrow-api and west copies must be stored"
+    assert {d["entity"] for d in docs} == {"sparrow-api", "west"}
     assert {d["trial_key"] for d in docs} == {"NCT05812807"}
     # Distinct source records, so the identifying hash must not be collapsed.
     assert {d["trial_hash"] for d in docs} == {"a" * 64, "b" * 64}

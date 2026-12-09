@@ -1,7 +1,7 @@
 """ctm-meta — meta-analysis across normalized trial JSON files.
 
 Usage:
-  ctm-meta --amc amc.json --sparrow sparrow.json --west west.json --out report.csv
+  ctm-meta --amc amc.json --ddots ddots.json --west west.json --out report.csv
 
 Each input file is the output of `ctm-mm trials`. Produces a multi-section
 CSV summarising coverage, overlap, status, phase, age group, data completeness,
@@ -83,7 +83,7 @@ def _write_section(writer, title: str, rows: list[list]):
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ctm-meta", description="Meta-analysis across trial sources")
     parser.add_argument("--amc",    metavar="JSON")
-    parser.add_argument("--sparrow", metavar="JSON")
+    parser.add_argument("--ddots",  metavar="JSON")
     parser.add_argument("--west",   metavar="JSON")
     parser.add_argument("--out",    metavar="CSV", required=True)
     add_logging_arguments(parser)
@@ -98,12 +98,12 @@ def main() -> None:
 def _run(args) -> None:
 
     sources: dict[str, list[dict]] = {}
-    for flag, path in [("amc", args.amc), ("sparrow", args.sparrow), ("west", args.west)]:
+    for flag, path in [("amc", args.amc), ("sparrow-api", args.ddots), ("west", args.west)]:
         if path:
             sources[flag] = _load(path)
 
     if not sources:
-        fail("provide at least one source (--amc, --sparrow, --west)")
+        fail("provide at least one source (--amc, --ddots, --west)")
 
     source_names = list(sources.keys())
 

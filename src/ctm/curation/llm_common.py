@@ -124,7 +124,7 @@ def _criterion_full_text(criterion: dict, depth: int = 0) -> str:
 def conditions_suggestion(trial: dict) -> dict | None:
     """The ``_raw.conditions`` entry: CTGov conditions keyword-mapped to OncoTree.
 
-    Sparrow, West and DDOTS only (AMC has no conditions). No model call — the
+    West and DDOTS only (AMC has no conditions). No model call — the
     keyword list in oncotree_mapping, which ``ctm-mm trials`` used to write
     straight into the match tree. Only autofill-ctml writes the match now.
     """

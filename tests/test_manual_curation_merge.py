@@ -58,7 +58,7 @@ def test_stamp_curation_defaults_to_the_os_user():
     from ctm.db import stamp_curation
 
     d = stamp_curation({"trial_hash": "a" * 64})
-    assert d["curated_by"] == "manual-curation"
+    assert d["curated_by"] == "manual-edit"
     assert d["curated_by_user"]                       # from getpass, non-empty
     assert d["curated_at"].tzinfo is not None
     # ...and an explicit curator overrides the getpass default.
@@ -72,7 +72,7 @@ def test_curated_fields_survive_strip_metadata():
     d = stamp_curation({"trial_hash": "a" * 64, "run_date": "2026-08-21"})
     stripped = strip_metadata(d)
     assert "run_date" not in stripped               # envelope, stripped
-    assert stripped["curated_by"] == "manual-curation"   # curation, kept
+    assert stripped["curated_by"] == "manual-edit"   # curation, kept
     assert "curated_at" in stripped
 
 
@@ -131,7 +131,7 @@ def test_add_manual_stamps_provenance_and_appends(tmp_path, fake_mongo):
     assert fake_mongo["prepared"] is None, "05 must not be dropped"
 
     doc = fake_mongo["upserted"][0]["doc"]
-    assert doc["curated_by"] == "manual-curation"
+    assert doc["curated_by"] == "manual-edit"
     assert doc["curated_by_user"] == "jcurator"
     assert "curated_at" in doc
     assert doc["processed_with"].startswith("ctm-mm add-manual")

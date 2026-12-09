@@ -13,7 +13,7 @@ import json
 def trial_key(trial: dict) -> str:
     """Identity key for a trial: protocol_no for AMC, nct_id otherwise.
 
-    West and Sparrow trials are always fetched fresh from ClinicalTrials.gov
+    West and DDOTS (Sparrow) trials are always fetched fresh from ClinicalTrials.gov
     and normalized through the CTGov path, so they never have a protocol_no.
     """
     if trial.get("entity") == "amc":
@@ -37,7 +37,7 @@ _VOLATILE_RAW_KEYS = frozenset({"fetched_at", "source_modified_at"})
 def _without_volatile(value):
     """Copy of *value* with provenance keys stripped at every depth.
 
-    Recursive because the keys nest: a Sparrow trial carries one under `_raw`
+    Recursive because the keys nest: a DDOTS trial carries one under `_raw`
     from ClinicalTrials.gov and another under `_raw._ddots` from DDOTS.
     """
     if isinstance(value, dict):
@@ -118,7 +118,7 @@ def reconcile_master(
     Carried-forward rows are returned untouched, so their sticky ``curated_*``
     provenance is preserved; the caller re-stamps only the run envelope. Inherits
     ``split_by_eligibility``'s known limitation that ``trial_key`` collisions
-    (sparrow/west sharing an NCT) collapse — the same trials, keyed the same way,
+    (sparrow-api/west sharing an NCT) collapse — the same trials, keyed the same way,
     so the two stages stay consistent even in that case.
     """
     superseded = {trial_key(t) for t in new_curated}
