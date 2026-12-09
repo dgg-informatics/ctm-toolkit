@@ -2,9 +2,9 @@
 from datetime import date
 from pathlib import Path
 
-from ctm.transformers.excel_reader import read_and_normalize
-from ctm.transformers.normalize_straylight import link_pt_uuid, to_models
-from ctm.transformers.to_matchminer import latest_genomic_docs, to_clinical, to_genomic_docs
+from ctm.patients.sources.straylight.normalize import link_pt_uuid, to_models
+from ctm.patients.sources.workbook.reader import read_and_normalize
+from ctm.patients.to_matchminer import latest_genomic_docs, to_clinical, to_genomic_docs
 
 FIXTURE = Path(__file__).parent / "fixtures" / "test-pt-data-latest.xlsx"
 

@@ -13,7 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from ctm import apply_edits_cli, pipeline_cli
+from ctm.cli import apply_edits as apply_edits_cli
+from ctm.cli import pipeline as pipeline_cli
 from ctm.db import (
     CURATED_AUTO,
     CURATED_MANUAL_EDIT,
@@ -164,7 +165,7 @@ def merge_env(fake_mongo, monkeypatch, tmp_path):
 
 
 def test_merge_from_04_stamps_auto_provenance(merge_env):
-    from ctm.mm_cli import _cmd_trials_merge
+    from ctm.cli.mm import _cmd_trials_merge
 
     merge_env["collections"] = {
         LLM_AUTOFILL_COLLECTION: [_trial("CHG")],
@@ -181,7 +182,7 @@ def test_merge_from_04_stamps_auto_provenance(merge_env):
 def test_merge_from_04_replaces_stale_curation_provenance(merge_env):
     """A backfill feeds 06 back through the LLM; the old manual stamp must not
     survive on a trial the AI just rewrote."""
-    from ctm.mm_cli import _cmd_trials_merge
+    from ctm.cli.mm import _cmd_trials_merge
 
     merge_env["collections"] = {
         LLM_AUTOFILL_COLLECTION: [_master("CHG")],
@@ -193,7 +194,7 @@ def test_merge_from_04_replaces_stale_curation_provenance(merge_env):
 
 
 def test_merge_from_04_with_nothing_changed_carries_master_and_deletes(merge_env):
-    from ctm.mm_cli import _cmd_trials_merge
+    from ctm.cli.mm import _cmd_trials_merge
 
     merge_env["collections"] = {
         LLM_AUTOFILL_COLLECTION: [],
@@ -207,7 +208,7 @@ def test_merge_from_04_with_nothing_changed_carries_master_and_deletes(merge_env
 
 def test_empty_05_is_still_an_error(merge_env, caplog):
     """An empty edits collection means the edit never landed."""
-    from ctm.mm_cli import _cmd_trials_merge
+    from ctm.cli.mm import _cmd_trials_merge
 
     merge_env["collections"] = {MANUAL_COLLECTION: [],
                                 DEFAULT_MASTER_COLLECTION: [_master("KEEP")]}
@@ -217,7 +218,7 @@ def test_empty_05_is_still_an_error(merge_env, caplog):
 
 def test_superseding_a_manual_edit_is_flagged(merge_env, caplog):
     """The source changed, so the AI re-drafted it and the hand fix is gone."""
-    from ctm.mm_cli import _cmd_trials_merge
+    from ctm.cli.mm import _cmd_trials_merge
 
     merge_env["collections"] = {
         LLM_AUTOFILL_COLLECTION: [_trial("EDIT"), _trial("OLD")],
@@ -232,7 +233,7 @@ def test_superseding_a_manual_edit_is_flagged(merge_env, caplog):
 
 
 def test_merge_from_rejects_other_collections():
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     with pytest.raises(SystemExit):
         mm_cli.build_parser().parse_args(["trials-merge", "--from", "03g_genomic_trials"])
@@ -245,7 +246,7 @@ def test_merge_from_rejects_other_collections():
 def test_add_manual_records_the_method(tmp_path, fake_mongo):
     from test_manual_curation_merge import _amc_curated_trial
 
-    from ctm.mm_cli import _cmd_add_manual
+    from ctm.cli.mm import _cmd_add_manual
 
     path = tmp_path / "edits.json"
     path.write_text(json.dumps([_amc_curated_trial()], default=str))
@@ -253,49 +254,6 @@ def test_add_manual_records_the_method(tmp_path, fake_mongo):
                                        curated_by_user="deemer",
                                        curated_by=CURATED_MANUAL_EDIT))
     assert fake_mongo["upserted"][0]["doc"]["curated_by"] == CURATED_MANUAL_EDIT
-
-
-# ── legacy entries ───────────────────────────────────────────────────────────
-
-def _legacy_curation():
-    return {
-        "_ctml_suggestions": [{"text": "old", "suggested_node": {"x": 1}},
-                              {"node_type": "clinical", "source": "s", "text": "new",
-                               "suggested_node": {"clinical": {"age_numerical": ">=18"}}}],
-        "_null_ctml_suggestions": [{"text": "old null"}],
-        "biomarker_references": ["BRAF"],
-        "molecular_genomic_refs": [],
-    }
-
-
-def test_drop_legacy_entries():
-    from ctm.transformers.llm_curation import drop_legacy_entries
-
-    curation = _legacy_curation()
-    assert drop_legacy_entries(curation) == 2
-    assert [e["text"] for e in curation["_ctml_suggestions"]] == ["new"]
-    assert curation["_null_ctml_suggestions"] == []
-    assert "biomarker_references" not in curation
-
-
-def test_legacy_keys_are_always_dropped():
-    """3.0.0: genomic regenerates refs, so the old keys go even before it runs."""
-    from ctm.transformers.llm_curation import drop_legacy_entries
-
-    curation = {"biomarker_references": ["BRAF"], "final_suggested_ctml": [{}]}
-    drop_legacy_entries(curation)
-    assert curation == {}
-
-
-def test_autofill_drops_legacy_even_when_it_skips_the_match():
-    from ctm.transformers.autofill_ctml import autofill_trial
-
-    trial = {"treatment_list": {"step": [{"match": [{"clinical": {"oncotree_primary_diagnosis": "X"}}]}]},
-             "_llm_curation": _legacy_curation()}
-    out, report = autofill_trial(trial)
-    assert report["reason"] == "match not empty"
-    assert report["legacy_dropped"] == 2
-    assert all(e.get("node_type") for e in out["_llm_curation"]["_ctml_suggestions"])
 
 
 # ── ctm-apply-edits ──────────────────────────────────────────────────────────
@@ -326,33 +284,12 @@ def test_apply_edits_reports_what_it_replaces(caplog):
     assert summary == {"replaced": ["A"], "added": ["NEW"], "re_edited": ["A"]}
 
 
-# ── removed in 3.0.0 ─────────────────────────────────────────────────────────
-
-@pytest.mark.parametrize("module", ["pre_curate_cli", "post_curate_cli", "ctml_cli"])
-def test_the_deprecated_entry_points_are_gone(module):
-    import importlib
-
-    with pytest.raises(ModuleNotFoundError):
-        importlib.import_module(f"ctm.{module}")
-    text = (REPO / "pyproject.toml").read_text()
-    assert f"ctm.{module}" not in text
-
-
-def test_trials_curate_and_the_file_merge_are_gone():
-    from ctm import mm_cli
-
-    with pytest.raises(SystemExit):
-        mm_cli.build_parser().parse_args(["trials-curate"])
-    with pytest.raises(SystemExit):
-        mm_cli.build_parser().parse_args(["trials-merge", "--unchanged", "u.json"])
-
-
 # ── packaging and deploy ─────────────────────────────────────────────────────
 
 def test_entry_points_exist():
     text = (REPO / "pyproject.toml").read_text()
-    assert 'ctm-pipeline = "ctm.pipeline_cli:main"' in text
-    assert 'ctm-apply-edits = "ctm.apply_edits_cli:main"' in text
+    assert 'ctm-pipeline = "ctm.cli.pipeline:main"' in text
+    assert 'ctm-apply-edits = "ctm.cli.apply_edits:main"' in text
 
 
 def test_cron_file_runs_the_pipeline_on_mondays_and_match_nightly():

@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 from mongo_doubles import FakeClient, FakeCollection, FakeDatabase, docs_written_at
 
-from ctm.pipeline_state import (
+from ctm.pipeline.state import (
     MATCH_STATE_ID,
     STATE_COLLECTION,
     PipelineStatus,
@@ -161,7 +161,7 @@ def test_write_then_read_round_trips_to_not_stale():
 def test_unloaded_workbook_is_flagged(tmp_path):
     """The failure the whole reconciler design opened with: trials refreshed,
     patient data not, so the match runs against a stale cohort."""
-    from ctm.status_cli import _unloaded_workbook
+    from ctm.cli.status import _unloaded_workbook
 
     raw = tmp_path / "raw"
     raw.mkdir()

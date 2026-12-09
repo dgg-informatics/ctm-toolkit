@@ -83,7 +83,7 @@ def test_load_patient_filters_genomic_to_that_sample():
 
 
 def test_load_patient_entry_carries_patient_and_reports():
-    """latest_patient_data docs are {SAMPLE_ID, patient, reports} (mm_cli.py:365)."""
+    """latest_patient_data docs are {SAMPLE_ID, patient, reports} (cli/mm.py)."""
     from ctm.reports.sources import load_patient
     pdb = _patient_db([{"SAMPLE_ID": "pt_1", "patient": {"name": "A"},
                         "reports": [{"report_uuid": "r1"}]}])
@@ -163,7 +163,7 @@ def test_report_all_writes_one_pdf_per_patient_including_zero_match(monkeypatch,
     """Every patient in clinical gets a file — the 2-of-37 with no matches included."""
     import argparse
 
-    from ctm.report_cli import _run_from_mongo
+    from ctm.cli.report import _run_from_mongo
 
     match_db = _match_db(
         clinical=[{"SAMPLE_ID": "pt_1"}, {"SAMPLE_ID": "pt_2"}],

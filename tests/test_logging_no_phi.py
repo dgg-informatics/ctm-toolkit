@@ -13,7 +13,7 @@ import openpyxl
 import pytest
 
 from ctm import logging_config as lc
-from ctm.mm_cli import _cmd_raw_to_mm
+from ctm.cli.mm import _cmd_raw_to_mm
 
 FIXTURE = Path(__file__).parent / "fixtures" / "test-pt-data-latest.xlsx"
 

@@ -4,7 +4,7 @@ Covers the two layers that used to be untested:
 
 * xlsx/xml -> Raw* model: pure parsing of a human-maintained spreadsheet.
 * Raw* model -> CTML dict: entity tagging and the _summary/_raw key surgery,
-  which needs a ClinicalTrials.gov response for West and Sparrow. That comes
+  which needs a ClinicalTrials.gov response for West. That comes
   from tests/fixtures/clinicaltrial_gov/ via the stub_ctgov fixture.
 """
 from pathlib import Path
@@ -13,14 +13,13 @@ import pytest
 
 FIXTURES = Path(__file__).parent / "fixtures"
 WEST = FIXTURES / "test-trials-west-v0.0.1.xlsx"
-SPARROW = FIXTURES / "test-trials-sparrow-v0.0.1.xlsx"
 AMC = FIXTURES / "test-trials-amc-v0.0.1.xml"
 
 
 # ── raw parsing (no network involved at all) ─────────────────────────────────
 
 def test_west_xlsx_parses_both_rows():
-    from ctm.transformers.west_xlsx_to_raw import load
+    from ctm.trials.sources.west.to_raw import load
 
     trials = load(WEST)
     assert [t.nct_id for t in trials] == ["NCT04314401", "NCT03560752"]
@@ -37,7 +36,7 @@ def test_west_xlsx_stamps_source_modified_at_from_the_file_mtime(tmp_path):
     import shutil
     from datetime import UTC, datetime
 
-    from ctm.transformers.west_xlsx_to_raw import load
+    from ctm.trials.sources.west.to_raw import load
 
     copy = tmp_path / "west.xlsx"
     shutil.copy(WEST, copy)
@@ -50,16 +49,8 @@ def test_west_xlsx_stamps_source_modified_at_from_the_file_mtime(tmp_path):
     assert all(t.model_dump()["source_modified_at"] == expected for t in trials)
 
 
-def test_sparrow_xlsx_parses_both_rows():
-    from ctm.transformers.sparrow_xlsx_to_raw import load
-
-    trials = load(SPARROW)
-    assert [t.nct_id for t in trials] == ["NCT04871542", "NCT05334069"]
-    assert trials[0].study_name == "S2013"
-
-
 def test_amc_xml_parses():
-    from ctm.transformers.amc_xml_to_raw import load
+    from ctm.trials.sources.amc.to_raw import load
 
     trials = load(AMC)
     assert len(trials) == 1
@@ -74,17 +65,12 @@ def test_amc_xml_parses():
     "source,path,entity,raw_key",
     [
         ("west", WEST, "west", "_west"),
-        ("sparrow", SPARROW, "sparrow", "_sparrow"),
     ],
 )
 def test_source_normalizes_to_ctml(stub_ctgov, source, path, entity, raw_key):
     """Each trial is tagged with its entity and keeps its vendor metadata."""
-    if source == "west":
-        from ctm.transformers.raw_west_to_ctml import to_ctml_dict
-        from ctm.transformers.west_xlsx_to_raw import load
-    else:
-        from ctm.transformers.raw_sparrow_to_ctml import to_ctml_dict
-        from ctm.transformers.sparrow_xlsx_to_raw import load
+    from ctm.trials.sources.west.to_ctml import to_ctml_dict
+    from ctm.trials.sources.west.to_raw import load
 
     for raw in load(path):
         d = to_ctml_dict(raw)
@@ -109,8 +95,8 @@ def test_ctml_dict_carries_source_modified_at_as_iso8601_utc(stub_ctgov, tmp_pat
     import shutil
     from datetime import UTC, datetime
 
-    from ctm.transformers.raw_west_to_ctml import to_ctml_dict
-    from ctm.transformers.west_xlsx_to_raw import load
+    from ctm.trials.sources.west.to_ctml import to_ctml_dict
+    from ctm.trials.sources.west.to_raw import load
 
     copy = tmp_path / "west.xlsx"
     shutil.copy(WEST, copy)
@@ -127,7 +113,7 @@ def test_ctml_dict_carries_source_modified_at_as_iso8601_utc(stub_ctgov, tmp_pat
 def test_ctgov_content_reaches_the_ctml_dict(stub_ctgov):
     """A field only present in the canned response must survive the transform."""
     from ctm.schemas.raw.models import RawWestTrial
-    from ctm.transformers.raw_west_to_ctml import to_ctml_dict
+    from ctm.trials.sources.west.to_ctml import to_ctml_dict
 
     d = to_ctml_dict(RawWestTrial(nct_id="NCT04314401", sponsor="NCI"))
     assert "Moonshot" in (d["_summary"]["long_title"] or d["_summary"]["short_title"])
@@ -136,16 +122,16 @@ def test_ctgov_content_reaches_the_ctml_dict(stub_ctgov):
 
 def test_study_chair_is_not_treated_as_principal_investigator(stub_ctgov):
     """NCT05334069's only official has role STUDY_CHAIR, so there is no PI."""
-    from ctm.schemas.raw.models import RawSparrowTrial
-    from ctm.transformers.raw_sparrow_to_ctml import to_ctml_dict
+    from ctm.schemas.raw.models import RawWestTrial
+    from ctm.trials.sources.west.to_ctml import to_ctml_dict
 
-    d = to_ctml_dict(RawSparrowTrial(nct_id="NCT05334069", study_name="A212102"))
+    d = to_ctml_dict(RawWestTrial(nct_id="NCT05334069"))
     assert not (d["_summary"]["investigator"] or {}).get("full_name")
 
 
 def test_unknown_nct_raises_like_a_404(stub_ctgov):
     from ctm.schemas.raw.models import RawWestTrial
-    from ctm.transformers.raw_west_to_ctml import to_ctml_dict
+    from ctm.trials.sources.west.to_ctml import to_ctml_dict
 
     with pytest.raises(ValueError, match="not found"):
         to_ctml_dict(RawWestTrial(nct_id="NCT00000000", sponsor="NCI"))
@@ -156,7 +142,7 @@ def test_unknown_nct_raises_like_a_404(stub_ctgov):
 def test_network_is_blocked_without_the_stub():
     """Proves the autouse guard works: no stub, so the real fetch must fail."""
     from ctm.schemas.raw.models import RawWestTrial
-    from ctm.transformers.raw_west_to_ctml import to_ctml_dict
+    from ctm.trials.sources.west.to_ctml import to_ctml_dict
 
     with pytest.raises(RuntimeError, match="real network call"):
         to_ctml_dict(RawWestTrial(nct_id="NCT04314401", sponsor="NCI"))

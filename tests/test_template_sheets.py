@@ -10,7 +10,7 @@ from pathlib import Path
 
 import openpyxl
 
-from ctm.transformers.normalize_manual import SHEET_NORMALIZERS
+from ctm.patients.sources.workbook.normalize import SHEET_NORMALIZERS
 
 REFERENCE = Path(__file__).parent / "fixtures" / "test-pt-data-latest.xlsx"
 
@@ -47,7 +47,7 @@ def test_report_metadata_has_the_identity_columns():
 
 def test_reference_workbook_is_parseable_and_joined():
     """Rows must actually join — orphaned pt_uuids are dropped without warning."""
-    from ctm.transformers.excel_reader import read_and_normalize
+    from ctm.patients.sources.workbook.reader import read_and_normalize
 
     patients, _metadata, findings = read_and_normalize(REFERENCE)
     assert patients, "no patients parsed"

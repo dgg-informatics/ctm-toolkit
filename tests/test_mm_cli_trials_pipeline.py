@@ -45,7 +45,7 @@ def _trials_args(*argv):
     import sys as _sys
     from unittest.mock import patch
 
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     captured = {}
     # `dict.update` returns None on purpose: a subcommand returns either None or
@@ -60,7 +60,7 @@ def _trials_args(*argv):
 def test_bare_west_resolves_to_the_default_sentinel():
     """Mirrors --amc/--ddots: a bare flag means "read the default location",
     resolved later by the handler — not a literal path here."""
-    from ctm.mm_cli import _WEST_DEFAULT
+    from ctm.cli.mm import _WEST_DEFAULT
 
     assert _trials_args("--out", "o.json", "--west").west == _WEST_DEFAULT
 
@@ -78,7 +78,7 @@ def test_omitting_west_does_not_read_the_default():
 def test_cmd_trials_bare_west_missing_default_exits_1_naming_path_and_env_var(
     tmp_path, monkeypatch, fake_mongo, capsys,
 ):
-    from ctm.mm_cli import _cmd_trials
+    from ctm.cli.mm import _cmd_trials
 
     missing = tmp_path / "sources" / "trials-west-latest.xlsx"
     monkeypatch.setenv("WEST_TRIALS_PATH", str(missing))
@@ -98,7 +98,7 @@ def test_cmd_trials_explicit_west_path_missing_exits_1_naming_the_path(
 ):
     """An explicitly-passed path fails the same readable way, not with an
     openpyxl traceback — this must keep working exactly as before."""
-    from ctm.mm_cli import _cmd_trials
+    from ctm.cli.mm import _cmd_trials
 
     missing = tmp_path / "not-here.xlsx"
     args = _trials_args("--west", str(missing))
@@ -110,7 +110,7 @@ def test_cmd_trials_explicit_west_path_missing_exits_1_naming_the_path(
 
 
 def test_cmd_trials_stamps_trial_hash(tmp_path, monkeypatch, fake_mongo):
-    from ctm.mm_cli import _cmd_trials
+    from ctm.cli.mm import _cmd_trials
 
     amc_xml = tmp_path / "amc.xml"
     amc_xml.write_text("""<PROTOCOL_SUMMARY>
@@ -169,7 +169,7 @@ def _three_bucket_case(tmp_path):
 
 
 def test_cmd_trials_diff_writes_three_files(tmp_path, fake_mongo):
-    from ctm.mm_cli import _cmd_trials_diff
+    from ctm.cli.mm import _cmd_trials_diff
 
     _, _, args = _three_bucket_case(tmp_path)
     _cmd_trials_diff(args)
@@ -185,8 +185,8 @@ def test_cmd_trials_diff_writes_three_files(tmp_path, fake_mongo):
 
 def test_cmd_trials_diff_stores_all_three_buckets_in_one_collection(tmp_path, fake_mongo):
     """One collection with a diff_status field, not three collections."""
+    from ctm.cli.mm import _cmd_trials_diff
     from ctm.db import DIFF_COLLECTION
-    from ctm.mm_cli import _cmd_trials_diff
 
     _, _, args = _three_bucket_case(tmp_path)
     _cmd_trials_diff(args)
@@ -219,7 +219,7 @@ def test_trials_diff_disk_flag_defaults_to_mongo_only(monkeypatch, argv, expecte
     --disk opts into the files."""
     import sys as _sys
 
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     captured = {}
     monkeypatch.setattr(mm_cli, "_cmd_trials_diff", lambda args: captured.update(vars(args)))
@@ -235,7 +235,7 @@ def test_trials_diff_disk_flag_defaults_to_mongo_only(monkeypatch, argv, expecte
 
 def test_cmd_trials_diff_without_out_prefix_writes_only_mongo(tmp_path, fake_mongo):
     """v2: omitting --out-prefix stores to MongoDB only — no files, no error."""
-    from ctm.mm_cli import _cmd_trials_diff
+    from ctm.cli.mm import _cmd_trials_diff
 
     _, _, args = _three_bucket_case(tmp_path)
     args.disk = None
@@ -249,7 +249,7 @@ def test_cmd_trials_diff_without_out_prefix_writes_only_mongo(tmp_path, fake_mon
 
 def test_cmd_trials_diff_no_disk_suppresses_files_even_with_a_prefix(tmp_path, fake_mongo):
     """--no-disk stores to MongoDB only, ignoring a given --out-prefix."""
-    from ctm.mm_cli import _cmd_trials_diff
+    from ctm.cli.mm import _cmd_trials_diff
 
     _, _, args = _three_bucket_case(tmp_path)
     args.disk = False  # out_prefix is still set by the helper
@@ -260,17 +260,17 @@ def test_cmd_trials_diff_no_disk_suppresses_files_even_with_a_prefix(tmp_path, f
     assert len(fake_mongo["written"]["docs"]) == 3
 
 
-def test_cmd_trials_diff_keeps_both_copies_of_a_sparrow_west_nct_collision(tmp_path, fake_mongo):
-    """Sparrow and UMH-West both curate trials by NCT number and neither has a
+def test_cmd_trials_diff_keeps_both_copies_of_a_ddots_west_nct_collision(tmp_path, fake_mongo):
+    """DDOTS (sparrow-api) and UMH-West both curate trials by NCT number and neither has a
     protocol_no, so trial_key() returns the same id for both — 30 such pairs in
     the 03aug26 normalization. They are distinct source records (differing _raw,
     hence differing trial_hash), so both must survive rather than one clobbering
     the other or the unique index rejecting the batch."""
-    from ctm.mm_cli import _cmd_trials_diff
+    from ctm.cli.mm import _cmd_trials_diff
 
     eligibility = {"inclusion": [], "exclusion": []}
     new = [
-        {"entity": "sparrow", "protocol_no": None, "nct_id": "NCT05812807",
+        {"entity": "sparrow-api", "protocol_no": None, "nct_id": "NCT05812807",
          "eligibility": eligibility, "treatment_list": {"step": []},
          "trial_hash": "a" * 64, "_raw": {"nct_id": "NCT05812807"}},
         {"entity": "west", "protocol_no": None, "nct_id": "NCT05812807",
@@ -287,8 +287,8 @@ def test_cmd_trials_diff_keeps_both_copies_of_a_sparrow_west_nct_collision(tmp_p
     _cmd_trials_diff(args)
 
     docs = fake_mongo["written"]["docs"]
-    assert len(docs) == 2, "both the sparrow and west copies must be stored"
-    assert {d["entity"] for d in docs} == {"sparrow", "west"}
+    assert len(docs) == 2, "both the sparrow-api and west copies must be stored"
+    assert {d["entity"] for d in docs} == {"sparrow-api", "west"}
     assert {d["trial_key"] for d in docs} == {"NCT05812807"}
     # Distinct source records, so the identifying hash must not be collapsed.
     assert {d["trial_hash"] for d in docs} == {"a" * 64, "b" * 64}
@@ -297,7 +297,7 @@ def test_cmd_trials_diff_keeps_both_copies_of_a_sparrow_west_nct_collision(tmp_p
 def test_cmd_trials_diff_metadata_never_enters_the_json_files(tmp_path, fake_mongo):
     """The files must stay byte-identical to pre-Mongo output, so downstream
     trials-curate / trials-merge are provably unaffected."""
-    from ctm.mm_cli import _cmd_trials_diff
+    from ctm.cli.mm import _cmd_trials_diff
 
     _, _, args = _three_bucket_case(tmp_path)
     _cmd_trials_diff(args)
@@ -310,7 +310,7 @@ def test_cmd_trials_diff_metadata_never_enters_the_json_files(tmp_path, fake_mon
 
 
 def test_cmd_trials_diff_writes_to_the_run_database_not_the_master_one(tmp_path, fake_mongo):
-    from ctm.mm_cli import _cmd_trials_diff
+    from ctm.cli.mm import _cmd_trials_diff
 
     _, _, args = _three_bucket_case(tmp_path)
     _cmd_trials_diff(args)
@@ -319,7 +319,7 @@ def test_cmd_trials_diff_writes_to_the_run_database_not_the_master_one(tmp_path,
 
 
 def test_cmd_trials_diff_db_flag_overrides_the_run_database(tmp_path, fake_mongo):
-    from ctm.mm_cli import _cmd_trials_diff
+    from ctm.cli.mm import _cmd_trials_diff
 
     _, _, args = _three_bucket_case(tmp_path)
     args.db = "2026-09-01"
@@ -330,7 +330,7 @@ def test_cmd_trials_diff_db_flag_overrides_the_run_database(tmp_path, fake_mongo
 
 def test_cmd_trials_diff_missing_master_file_is_an_error(tmp_path, fake_mongo):
     """A --master typo used to fall back to [] and silently re-curate everything."""
-    from ctm.mm_cli import _cmd_trials_diff
+    from ctm.cli.mm import _cmd_trials_diff
 
     new = [{"entity": "amc", "protocol_no": "2021.070", "nct_id": None,
             "eligibility": {"inclusion": [], "exclusion": []},
@@ -352,7 +352,7 @@ def test_cmd_trials_diff_missing_master_file_is_an_error(tmp_path, fake_mongo):
 
 
 def test_cmd_trials_diff_empty_master_is_an_error(tmp_path, fake_mongo):
-    from ctm.mm_cli import _cmd_trials_diff
+    from ctm.cli.mm import _cmd_trials_diff
 
     new = [{"entity": "amc", "protocol_no": "2021.070", "nct_id": None,
             "eligibility": {"inclusion": [], "exclusion": []},
@@ -373,7 +373,7 @@ def test_cmd_trials_diff_empty_master_is_an_error(tmp_path, fake_mongo):
 
 def test_cmd_trials_diff_allow_empty_master_routes_everything_to_changed(tmp_path, fake_mongo):
     """The first-ever run, made explicit rather than silent."""
-    from ctm.mm_cli import _cmd_trials_diff
+    from ctm.cli.mm import _cmd_trials_diff
 
     new = [{"entity": "amc", "protocol_no": "2021.070", "nct_id": None,
             "eligibility": {"inclusion": [], "exclusion": []},
@@ -393,7 +393,7 @@ def test_cmd_trials_diff_allow_empty_master_routes_everything_to_changed(tmp_pat
 
 
 def test_cmd_trials_diff_reads_master_from_mongo_when_no_master_flag(tmp_path, fake_mongo):
-    from ctm.mm_cli import _cmd_trials_diff
+    from ctm.cli.mm import _cmd_trials_diff
 
     eligibility = {"inclusion": [], "exclusion": []}
     fake_mongo["master"] = [
@@ -418,7 +418,7 @@ def test_cmd_trials_diff_reads_master_from_mongo_when_no_master_flag(tmp_path, f
 
 def test_cmd_trials_diff_master_db_and_collection_flags_override_the_source(tmp_path, fake_mongo):
     """For a master that isn't in 06_master_trials — e.g. matchengine's `trials`."""
-    from ctm.mm_cli import _cmd_trials_diff
+    from ctm.cli.mm import _cmd_trials_diff
 
     eligibility = {"inclusion": [], "exclusion": []}
     fake_mongo["master"] = [
@@ -438,7 +438,7 @@ def test_cmd_trials_diff_master_db_and_collection_flags_override_the_source(tmp_
 def test_cmd_trials_diff_master_db_flag_satisfies_the_required_env_var(tmp_path, fake_mongo,
                                                                       monkeypatch):
     """--master-db names the database, so MONGO_MASTER_DBNAME is not needed."""
-    from ctm.mm_cli import _cmd_trials_diff
+    from ctm.cli.mm import _cmd_trials_diff
 
     monkeypatch.delenv("MONGO_MASTER_DBNAME")
 
@@ -459,7 +459,7 @@ def test_cmd_trials_diff_master_db_flag_satisfies_the_required_env_var(tmp_path,
 
 def test_cmd_trials_diff_without_master_flag_requires_the_master_dbname(tmp_path, fake_mongo,
                                                                        monkeypatch):
-    from ctm.mm_cli import _cmd_trials_diff
+    from ctm.cli.mm import _cmd_trials_diff
 
     monkeypatch.delenv("MONGO_MASTER_DBNAME")
 
@@ -474,8 +474,8 @@ def test_cmd_trials_diff_without_master_flag_requires_the_master_dbname(tmp_path
 def test_cmd_trials_stores_normalized_output_in_the_first_collection(tmp_path, fake_mongo):
     """01_normalized_trials is the head of the chain, so every later stage's
     run_date traces back to what this stage stamped."""
+    from ctm.cli.mm import _cmd_trials
     from ctm.db import NORMALIZED_COLLECTION
-    from ctm.mm_cli import _cmd_trials
 
     amc_xml = tmp_path / "amc.xml"
     amc_xml.write_text("""<PROTOCOL_SUMMARY>
@@ -506,7 +506,7 @@ def test_cmd_trials_stores_normalized_output_in_the_first_collection(tmp_path, f
 
 
 def test_cmd_trials_no_disk_writes_only_to_mongo(tmp_path, fake_mongo):
-    from ctm.mm_cli import _cmd_trials
+    from ctm.cli.mm import _cmd_trials
 
     amc_xml = tmp_path / "amc.xml"
     amc_xml.write_text("""<PROTOCOL_SUMMARY><PROTOCOL><NO>2021.070</NO>
@@ -521,7 +521,7 @@ def test_cmd_trials_no_disk_writes_only_to_mongo(tmp_path, fake_mongo):
 
 
 def test_cmd_trials_out_without_disk_is_an_error(tmp_path, fake_mongo):
-    from ctm.mm_cli import _cmd_trials
+    from ctm.cli.mm import _cmd_trials
 
     args = _trials_args("--amc", "x.xml", "--no-disk", "--out", str(tmp_path / "o.json"))
     with pytest.raises(SystemExit):
@@ -531,8 +531,8 @@ def test_cmd_trials_out_without_disk_is_an_error(tmp_path, fake_mongo):
 
 def test_cmd_trials_diff_reads_new_from_the_normalized_collection(tmp_path, fake_mongo):
     """--new becomes optional: omit it and the diff reads what ctm-mm trials stored."""
+    from ctm.cli.mm import _cmd_trials_diff
     from ctm.db import NORMALIZED_COLLECTION
-    from ctm.mm_cli import _cmd_trials_diff
 
     eligibility = {"inclusion": [], "exclusion": []}
     normalized = [
@@ -564,8 +564,8 @@ def test_cmd_trials_diff_reads_new_from_the_normalized_collection(tmp_path, fake
 
 
 def test_cmd_trials_diff_empty_normalized_collection_is_an_error(tmp_path, fake_mongo, caplog):
+    from ctm.cli.mm import _cmd_trials_diff
     from ctm.db import NORMALIZED_COLLECTION
-    from ctm.mm_cli import _cmd_trials_diff
 
     fake_mongo["collections"] = {NORMALIZED_COLLECTION: []}
 
@@ -577,7 +577,7 @@ def test_cmd_trials_diff_empty_normalized_collection_is_an_error(tmp_path, fake_
 def test_cmd_trials_diff_new_file_still_wins(tmp_path, fake_mongo):
     """The file path stays available, and a nonexistent one errors rather than
     silently falling back to the collection."""
-    from ctm.mm_cli import _cmd_trials_diff
+    from ctm.cli.mm import _cmd_trials_diff
 
     with pytest.raises(SystemExit):
         _cmd_trials_diff(_diff_args(new=str(tmp_path / "missing.json"),
@@ -587,8 +587,8 @@ def test_cmd_trials_diff_new_file_still_wins(tmp_path, fake_mongo):
 def test_cmd_trials_stores_the_verbatim_source_records(tmp_path, fake_mongo, monkeypatch):
     """00_raw_trials keeps what each source actually said, keyed on the same
     trial_hash as its normalization so the two collections join exactly."""
+    from ctm.cli.mm import _cmd_trials
     from ctm.db import NORMALIZED_COLLECTION, RAW_COLLECTION
-    from ctm.mm_cli import _cmd_trials
 
     written = []
     monkeypatch.setattr(
@@ -660,7 +660,7 @@ def _curated_trial():
 
 def _master_row(entity, nct, inclusion, trial_hash):
     # trial_key() (used by db.stamp()) requires a non-empty protocol_no for amc
-    # rows — see ctm.trials_lifecycle.trial_key — so amc rows need a real one
+    # rows — see ctm.trials.lifecycle.trial_key — so amc rows need a real one
     # here even though no assertion below inspects its value.
     protocol_no = f"AMC-{trial_hash[:8]}" if entity == "amc" else None
     return {"entity": entity, "nct_id": nct, "protocol_no": protocol_no,
@@ -673,7 +673,7 @@ def _master_row(entity, nct, inclusion, trial_hash):
 
 
 def test_trials_filter_writes_the_filtered_collection(fake_mongo):
-    from ctm.mm_cli import _cmd_trials_filter
+    from ctm.cli.mm import _cmd_trials_filter
     fake_mongo["master"] = [_master_row("amc", "NCT1", ["A"], "a" * 64),
                             _master_row("west", "NCT1", ["B"], "w" * 64)]
     _cmd_trials_filter(_filter_args())
@@ -686,7 +686,7 @@ def test_trials_filter_writes_the_filtered_collection(fake_mongo):
 
 
 def test_trials_filter_reads_the_master_collection(fake_mongo):
-    from ctm.mm_cli import _cmd_trials_filter
+    from ctm.cli.mm import _cmd_trials_filter
     fake_mongo["master"] = [_master_row("amc", "NCT1", ["A"], "a" * 64)]
     _cmd_trials_filter(_filter_args())
     assert fake_mongo["read_from"][1] == "06_master_trials"
@@ -702,7 +702,7 @@ def test_trials_filter_honours_collection_overrides(fake_mongo):
     prepare_collection) out entirely, which is why this test can observe a
     "07_custom" write at all. See test_prepare_collection_refuses_a_custom_filtered_collection_name
     below for the real constraint, unstubbed."""
-    from ctm.mm_cli import _cmd_trials_filter
+    from ctm.cli.mm import _cmd_trials_filter
     fake_mongo["master"] = [_master_row("amc", "NCT1", ["A"], "a" * 64)]
     _cmd_trials_filter(_filter_args(master_collection="06_custom",
                                     filtered_collection="07_custom"))
@@ -724,7 +724,7 @@ def test_prepare_collection_refuses_a_custom_filtered_collection_name():
 
 
 def test_trials_filter_exits_on_empty_master(fake_mongo):
-    from ctm.mm_cli import _cmd_trials_filter
+    from ctm.cli.mm import _cmd_trials_filter
     fake_mongo["master"] = []
     with pytest.raises(SystemExit) as exc:
         _cmd_trials_filter(_filter_args())
@@ -732,7 +732,7 @@ def test_trials_filter_exits_on_empty_master(fake_mongo):
 
 
 def test_trials_filter_stamps_the_envelope(fake_mongo):
-    from ctm.mm_cli import _cmd_trials_filter
+    from ctm.cli.mm import _cmd_trials_filter
     fake_mongo["master"] = [_master_row("amc", "NCT1", ["A"], "a" * 64)]
     _cmd_trials_filter(_filter_args())
     doc = fake_mongo["written"]["docs"][0]
@@ -744,7 +744,7 @@ def test_trials_filter_stamps_the_envelope(fake_mongo):
 
 def test_trials_merge_also_writes_the_run_database(fake_mongo, monkeypatch, tmp_path):
     """Each run keeps a snapshot of the master it produced."""
-    from ctm.mm_cli import _cmd_trials_merge
+    from ctm.cli.mm import _cmd_trials_merge
     monkeypatch.setenv("MASTER_TRIAL_EXPORT_DIR", str(tmp_path))
     fake_mongo["collections"] = {
         "05_manual_curated_trials": [_curated_trial()],
@@ -759,7 +759,7 @@ def test_trials_merge_also_writes_the_run_database(fake_mongo, monkeypatch, tmp_
 
 def test_trials_merge_writes_master_before_the_run_copy(fake_mongo, monkeypatch, tmp_path):
     """The master write is the validated one; a failing copy must not pre-empt it."""
-    from ctm.mm_cli import _cmd_trials_merge
+    from ctm.cli.mm import _cmd_trials_merge
     monkeypatch.setenv("MASTER_TRIAL_EXPORT_DIR", str(tmp_path))
     fake_mongo["collections"] = {
         "05_manual_curated_trials": [_curated_trial()],
@@ -772,7 +772,7 @@ def test_trials_merge_writes_master_before_the_run_copy(fake_mongo, monkeypatch,
 
 
 def test_trials_merge_run_copy_is_identical_to_the_master_write(fake_mongo, monkeypatch, tmp_path):
-    from ctm.mm_cli import _cmd_trials_merge
+    from ctm.cli.mm import _cmd_trials_merge
     monkeypatch.setenv("MASTER_TRIAL_EXPORT_DIR", str(tmp_path))
     fake_mongo["collections"] = {
         "05_manual_curated_trials": [_curated_trial()],
@@ -786,7 +786,7 @@ def test_trials_merge_run_copy_is_identical_to_the_master_write(fake_mongo, monk
 
 
 def test_trials_filter_also_writes_the_run_database(fake_mongo):
-    from ctm.mm_cli import _cmd_trials_filter
+    from ctm.cli.mm import _cmd_trials_filter
     fake_mongo["master"] = [_master_row("amc", "NCT1", ["A"], "a" * 64)]
     _cmd_trials_filter(_filter_args())
     targets = [(w["db"], w["name"]) for w in fake_mongo["writes"]]
@@ -797,7 +797,7 @@ def test_trials_filter_also_writes_the_run_database(fake_mongo):
 def test_trials_filter_skips_the_copy_when_databases_match(fake_mongo, monkeypatch):
     """Writing twice to one database would drop the collection just written."""
     monkeypatch.setenv("MONGO_DBNAME", "ctm_master_test")
-    from ctm.mm_cli import _cmd_trials_filter
+    from ctm.cli.mm import _cmd_trials_filter
     fake_mongo["master"] = [_master_row("amc", "NCT1", ["A"], "a" * 64)]
     _cmd_trials_filter(_filter_args())
     writes = [w for w in fake_mongo["writes"] if w["name"] == "07_filtered_trials"]
@@ -805,7 +805,7 @@ def test_trials_filter_skips_the_copy_when_databases_match(fake_mongo, monkeypat
 
 
 def test_trials_filter_run_db_override(fake_mongo):
-    from ctm.mm_cli import _cmd_trials_filter
+    from ctm.cli.mm import _cmd_trials_filter
     fake_mongo["master"] = [_master_row("amc", "NCT1", ["A"], "a" * 64)]
     _cmd_trials_filter(_filter_args(db="my_run_db"))
     targets = [(w["db"], w["name"]) for w in fake_mongo["writes"]]

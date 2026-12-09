@@ -5,7 +5,8 @@ import logging
 import pytest
 from test_normalize_straylight import finding_row, report_row
 
-from ctm import mm_cli, straylight
+from ctm.cli import mm as mm_cli
+from ctm.patients.sources.straylight import reader as straylight
 
 
 def _run(argv):

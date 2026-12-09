@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
+from ctm.patients.sources.workbook.reader import read_and_normalize
+from ctm.patients.to_matchminer import to_clinical, to_genomic_docs
 from ctm.schemas.raw.normalized import Finding, Patient
-from ctm.transformers.excel_reader import read_and_normalize
-from ctm.transformers.to_matchminer import to_clinical, to_genomic_docs
 
 FIXTURES = Path(__file__).parent / "fixtures"
 WORKBOOK = FIXTURES / "test-pt-data-latest.xlsx"
@@ -44,7 +44,7 @@ def test_patient_data_rollup_is_lossless_and_joins_on_sample_id():
     """The gap the golden tests don't cover: the extras/patient_data rollup
     (_build_extras) keeps every Excel row, and SAMPLE_ID joins the clinical,
     genomic, and extras collections."""
-    from ctm.mm_cli import _build_extras
+    from ctm.cli.mm import _build_extras
 
     pts, meta, finds = read_and_normalize(WORKBOOK)
     clinical = to_clinical(pts[0])

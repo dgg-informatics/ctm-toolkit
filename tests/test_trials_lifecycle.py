@@ -1,27 +1,27 @@
-"""Tests for the weekly trial update pipeline (trials_lifecycle.py)."""
+"""Tests for the weekly trial update pipeline (trials/lifecycle.py)."""
 
 
 def test_trial_key_amc_uses_protocol_no():
-    from ctm.trials_lifecycle import trial_key
+    from ctm.trials.lifecycle import trial_key
     trial = {"entity": "amc", "protocol_no": "2021.070", "nct_id": "NCT04858334"}
     assert trial_key(trial) == "2021.070"
 
 
 def test_trial_key_west_uses_nct_id():
-    from ctm.trials_lifecycle import trial_key
+    from ctm.trials.lifecycle import trial_key
     trial = {"entity": "west", "protocol_no": None, "nct_id": "NCT04858334"}
     assert trial_key(trial) == "NCT04858334"
 
 
 def test_compute_trial_hash_same_raw_same_hash():
-    from ctm.trials_lifecycle import compute_trial_hash
+    from ctm.trials.lifecycle import compute_trial_hash
     trial_a = {"_raw": {"status": "open", "title": "A study"}}
     trial_b = {"_raw": {"status": "open", "title": "A study"}}
     assert compute_trial_hash(trial_a) == compute_trial_hash(trial_b)
 
 
 def test_compute_trial_hash_different_raw_different_hash():
-    from ctm.trials_lifecycle import compute_trial_hash
+    from ctm.trials.lifecycle import compute_trial_hash
     trial_a = {"_raw": {"status": "open"}}
     trial_b = {"_raw": {"status": "closed"}}
     assert compute_trial_hash(trial_a) != compute_trial_hash(trial_b)
@@ -34,7 +34,7 @@ def test_compute_trial_hash_ignores_west_source_modified_at():
     trial_hash — otherwise every unchanged West trial would look "changed" and
     get dumped into the manual curation queue for nothing. This must keep
     failing if `source_modified_at` were ever removed from _VOLATILE_RAW_KEYS."""
-    from ctm.trials_lifecycle import compute_trial_hash
+    from ctm.trials.lifecycle import compute_trial_hash
 
     trial_a = {"_raw": {"nct_id": "NCT04314401",
                          "_west": {"sponsor": "NCI",
@@ -49,7 +49,7 @@ def test_compute_trial_hash_ignores_west_source_modified_at():
 def test_compute_trial_hash_still_differs_when_west_content_differs():
     """The volatile-key guard must not become a blanket "ignore _west" — real
     content changes still have to change the hash."""
-    from ctm.trials_lifecycle import compute_trial_hash
+    from ctm.trials.lifecycle import compute_trial_hash
 
     trial_a = {"_raw": {"nct_id": "NCT04314401",
                          "_west": {"sponsor": "NCI",
@@ -62,7 +62,7 @@ def test_compute_trial_hash_still_differs_when_west_content_differs():
 
 
 def test_compute_trial_hash_ignores_treatment_list():
-    from ctm.trials_lifecycle import compute_trial_hash
+    from ctm.trials.lifecycle import compute_trial_hash
     trial_a = {"_raw": {"status": "open"}, "treatment_list": {"step": []}}
     trial_b = {"_raw": {"status": "open"}, "treatment_list": {"step": [{"step_internal_id": 1}]}}
     assert compute_trial_hash(trial_a) == compute_trial_hash(trial_b)
@@ -83,7 +83,7 @@ def _trial(entity, key, eligibility, treatment_list=None, **extra):
 
 
 def test_split_new_trial_not_in_master_is_changed():
-    from ctm.trials_lifecycle import split_by_eligibility
+    from ctm.trials.lifecycle import split_by_eligibility
     new_trials = [_trial("amc", "2021.070", {"inclusion": [], "exclusion": []})]
     unchanged, changed, deleted = split_by_eligibility(new_trials, [])
     assert unchanged == []
@@ -92,7 +92,7 @@ def test_split_new_trial_not_in_master_is_changed():
 
 
 def test_split_identical_eligibility_is_unchanged_with_master_treatment_list():
-    from ctm.trials_lifecycle import split_by_eligibility
+    from ctm.trials.lifecycle import split_by_eligibility
     eligibility = {"inclusion": [{"text": "Age >= 18", "sub_criteria": []}], "exclusion": []}
     master_treatment_list = {"step": [{"step_internal_id": 1, "match": [{"clinical": {"age_numerical": ">=18"}}]}]}
     master = [_trial("amc", "2021.070", eligibility, treatment_list=master_treatment_list)]
@@ -108,7 +108,7 @@ def test_split_identical_eligibility_is_unchanged_with_master_treatment_list():
 
 
 def test_split_differing_eligibility_is_changed():
-    from ctm.trials_lifecycle import split_by_eligibility
+    from ctm.trials.lifecycle import split_by_eligibility
     master = [_trial("amc", "2021.070", {"inclusion": [{"text": "Age >= 18", "sub_criteria": []}], "exclusion": []})]
     new = [_trial("amc", "2021.070", {"inclusion": [{"text": "Age >= 21", "sub_criteria": []}], "exclusion": []})]
 
@@ -120,7 +120,7 @@ def test_split_differing_eligibility_is_changed():
 
 
 def test_split_master_trial_absent_from_new_is_deleted():
-    from ctm.trials_lifecycle import split_by_eligibility
+    from ctm.trials.lifecycle import split_by_eligibility
     master = [_trial("amc", "2021.070", {"inclusion": [], "exclusion": []})]
     unchanged, changed, deleted = split_by_eligibility([], master)
 
@@ -130,7 +130,7 @@ def test_split_master_trial_absent_from_new_is_deleted():
 
 
 def test_split_unchanged_carries_forward_llm_curation_from_master():
-    from ctm.trials_lifecycle import split_by_eligibility
+    from ctm.trials.lifecycle import split_by_eligibility
     eligibility = {"inclusion": [{"text": "Age >= 18", "sub_criteria": []}], "exclusion": []}
     llm_curation = {
         "_ctml_suggestions": [{"source": "eligibility.inclusion", "text": "Age >= 18",
@@ -151,7 +151,7 @@ def test_split_unchanged_carries_forward_llm_curation_from_master():
 
 
 def test_split_unchanged_omits_llm_curation_when_master_has_none():
-    from ctm.trials_lifecycle import split_by_eligibility
+    from ctm.trials.lifecycle import split_by_eligibility
     eligibility = {"inclusion": [], "exclusion": []}
     master = [_trial("amc", "2021.070", eligibility)]
     new = [_trial("amc", "2021.070", eligibility, treatment_list={"step": []})]
@@ -166,7 +166,7 @@ def test_end_to_end_weekly_update_flow():
     """Simulates one full weekly cycle: diff a fresh normalization against
     last week's master, pretend to annotate the changed trials, reconcile, and
     check every one of the four routing outcomes landed correctly."""
-    from ctm.trials_lifecycle import reconcile_master, split_by_eligibility, trial_key
+    from ctm.trials.lifecycle import reconcile_master, split_by_eligibility, trial_key
 
     same_eligibility = {"inclusion": [{"text": "Age >= 18", "sub_criteria": []}], "exclusion": []}
     old_eligibility = {"inclusion": [{"text": "Age >= 18", "sub_criteria": []}], "exclusion": []}
@@ -213,7 +213,7 @@ def test_compute_trial_hash_ignores_pull_timestamps():
     _raw and change every run, so including them made the hash differ
     unconditionally — defeating the audit the README describes and breaking it as a
     cross-run join key."""
-    from ctm.trials_lifecycle import compute_trial_hash
+    from ctm.trials.lifecycle import compute_trial_hash
 
     monday = {"_raw": {"status": "open", "fetched_at": "2026-08-17T10:00:00+00:00"}}
     friday = {"_raw": {"status": "open", "fetched_at": "2026-08-21T10:00:00+00:00"}}
@@ -224,7 +224,7 @@ def test_compute_trial_hash_ignores_pull_timestamps():
 def test_compute_trial_hash_ignores_nested_pull_timestamps():
     """A Sparrow trial carries one under _raw from ClinicalTrials.gov and another
     under _raw._ddots from DDOTS."""
-    from ctm.trials_lifecycle import compute_trial_hash
+    from ctm.trials.lifecycle import compute_trial_hash
 
     a = {"_raw": {"status": "open", "fetched_at": "2026-08-17T10:00:00+00:00",
                   "_ddots": {"protocol": "0424", "fetched_at": "2026-08-17T09:59:00+00:00"}}}
@@ -236,7 +236,7 @@ def test_compute_trial_hash_ignores_nested_pull_timestamps():
 
 def test_compute_trial_hash_still_detects_real_source_changes():
     """Excluding timestamps must not blunt the thing the hash is for."""
-    from ctm.trials_lifecycle import compute_trial_hash
+    from ctm.trials.lifecycle import compute_trial_hash
 
     before = {"_raw": {"status": "open", "fetched_at": "2026-08-17T10:00:00+00:00"}}
     after = {"_raw": {"status": "closed", "fetched_at": "2026-08-17T10:00:00+00:00"}}

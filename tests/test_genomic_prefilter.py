@@ -9,8 +9,8 @@ import json
 import pytest
 from llm_fakes import QueuedClient
 
-from ctm import llm_cli
-from ctm.transformers.genomic_ctml import KEYWORD_PREFILTER, draft_genomic, looks_molecular
+from ctm.cli import llm as llm_cli
+from ctm.curation.genomic_ctml import KEYWORD_PREFILTER, draft_genomic, looks_molecular
 
 KNOWN = {"MYCN", "BRAF", "AR"}
 

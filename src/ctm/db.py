@@ -40,7 +40,7 @@ from importlib.metadata import version
 # considered and rejected: ctm-ctml's SYSTEM_PROMPT already emits eight fields
 # across clinical and genomic, so a name like "dx_age" is wrong on arrival and
 # drifts further every time a prompt changes.
-# Verbatim source records (AMC XML, West/Sparrow XLSX, DDOTS API, CTGov), stored
+# Verbatim source records (AMC XML, West XLSX, DDOTS API, CTGov), stored
 # alongside the normalization they produced. Keyed on the same trial_hash as
 # 01_normalized_trials, so the two join exactly — which is why that hash must be
 # stable across pulls; see compute_trial_hash.
@@ -59,8 +59,8 @@ DEFAULT_MASTER_COLLECTION = "06_master_trials"
 DEFAULT_FILTERED_COLLECTION = "07_filtered_trials"
 
 # `curated_by` on a master row is the *method*; `curated_by_user` is the account.
-# "manual-curation" is the pre-2.6 add-manual default (every trial a person
-# signed off). From 2.6 the weekly ctm-pipeline writes "auto" (AI only, straight
+# "manual-curation" is the pre-2.6 label (every trial a person signed off); old
+# master rows still carry it, nothing writes it now. From 2.6 the weekly ctm-pipeline writes "auto" (AI only, straight
 # from 04) and ctm-apply-edits writes "manual-edit" (a person changed it), so
 # "everything a person touched" is one query.
 CURATED_MANUAL = "manual-curation"
@@ -92,7 +92,7 @@ MACHINE_WRITTEN = frozenset({
 # (entity, trial_key) is unique in real data; measured over the 443-trial
 # 03aug26 normalization:
 #
-#   trial_key            412 unique, 30 collisions  (sparrow/west share NCT ids;
+#   trial_key            412 unique, 30 collisions  (sparrow-api/west share NCT ids;
 #                                                    neither has a protocol_no)
 #   (entity, trial_key)  442 unique,  1 collision   (UMH-West lists the EAY191
 #                                                    ComboMATCH umbrella and its
@@ -266,7 +266,7 @@ def stamp(doc: dict, stage: str, run_date: str, **extra) -> dict:
     unstamped trial, which is what makes the file outputs byte-identical to
     those from before Mongo integration.
     """
-    from ctm.trials_lifecycle import compute_trial_hash, trial_key
+    from ctm.trials.lifecycle import compute_trial_hash, trial_key
 
     stamped = strip_metadata(doc)
     stamped["trial_key"] = trial_key(doc)
@@ -319,7 +319,7 @@ def inherited_run_date(docs: list[dict], fallback: str | None = None) -> str:
     )
 
 
-def stamp_curation(doc: dict, *, curated_by: str = CURATED_MANUAL,
+def stamp_curation(doc: dict, *, curated_by: str = CURATED_MANUAL_EDIT,
                    curated_by_user: str | None = None, curated_at=None) -> dict:
     """Attach sticky curation provenance to a copy of ``doc``.
 

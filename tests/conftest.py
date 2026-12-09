@@ -1,6 +1,6 @@
 """Shared fixtures. Keeps the suite offline and deterministic.
 
-The West and Sparrow transformers only get an NCT number from their Excel sheet;
+The West and DDOTS transformers only get an NCT number from their source;
 the trial content comes from a live ClinicalTrials.gov call. Tests replace that
 call with canned responses from tests/fixtures/clinicaltrial_gov/.
 
@@ -43,7 +43,7 @@ def no_real_env(monkeypatch):
     both CLIs do a module-level ``from ctm.paths import load_env``, so patching
     ``ctm.paths.load_env`` would leave them calling the real one.
     """
-    for module in ("ctm.mm_cli", "ctm.llm_cli"):
+    for module in ("ctm.cli.mm", "ctm.cli.llm"):
         monkeypatch.setattr(f"{module}.load_env", lambda: None)
     for name in ("MONGO_HOST", "MONGO_PORT", "MONGO_DBNAME",
                  "MONGO_MASTER_DBNAME", "MONGO_MASTER_COLLECTION"):
@@ -64,7 +64,7 @@ def no_network(monkeypatch):
 @pytest.fixture
 def stub_ctgov(monkeypatch):
     """Point both transformers at the canned responses."""
-    from ctm.transformers.ctgov_to_raw import from_study
+    from ctm.trials.sources.ctgov.to_raw import from_study
 
     def _fetch(nct_id: str):
         return from_study(load_ctgov_study(nct_id))
@@ -72,9 +72,8 @@ def stub_ctgov(monkeypatch):
     # patch where the name is *used*, not where it is defined. Every module that
     # does `from .ctgov_to_raw import fetch` needs its own entry here — a missing
     # one shows up as no_network's "attempted a real network call".
-    monkeypatch.setattr("ctm.transformers.raw_west_to_ctml.fetch", _fetch)
-    monkeypatch.setattr("ctm.transformers.raw_sparrow_to_ctml.fetch", _fetch)
-    monkeypatch.setattr("ctm.transformers.raw_ddots_to_ctml.fetch", _fetch)
+    monkeypatch.setattr("ctm.trials.sources.west.to_ctml.fetch", _fetch)
+    monkeypatch.setattr("ctm.trials.sources.ddots.to_ctml.fetch", _fetch)
     return _fetch
 
 
@@ -145,7 +144,7 @@ def _trials_args(*argv):
     import sys as _sys
     from unittest.mock import patch
 
-    from ctm import mm_cli
+    from ctm.cli import mm as mm_cli
 
     captured = {}
     with patch.object(mm_cli, "_cmd_trials", lambda a: captured.update(args=a)), \

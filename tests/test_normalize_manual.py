@@ -1,15 +1,15 @@
-"""Tests for normalize_manual.py — raw Excel rows → normalized docs."""
+"""Tests for patients/sources/workbook/normalize.py — raw Excel rows → normalized docs."""
 from pathlib import Path
 
 import pytest
 
-from ctm.schemas.raw.models import RawFinding, RawPatientGeneral, RawReportMetadata
-from ctm.transformers.excel_reader import read_and_normalize
-from ctm.transformers.normalize_manual import (
+from ctm.patients.sources.workbook.normalize import (
     normalize_finding,
     normalize_patient,
     normalize_report_metadata,
 )
+from ctm.patients.sources.workbook.reader import read_and_normalize
+from ctm.schemas.raw.models import RawFinding, RawPatientGeneral, RawReportMetadata
 
 FIXTURE = Path(__file__).parent / "fixtures" / "test-pt-data-latest.xlsx"
 

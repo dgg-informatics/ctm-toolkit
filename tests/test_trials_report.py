@@ -8,8 +8,8 @@ run's 06 snapshot (new vs changed, and which manual edits were replaced).
 import pytest
 from mongo_doubles import FakeCollection, FakeDatabase
 
-from ctm import trials_report_cli
-from ctm.trials_report import build_report, render
+from ctm.cli import trials_report as trials_report_cli
+from ctm.trials.report import build_report, render
 
 # ── fixtures ─────────────────────────────────────────────────────────────────
 
@@ -241,7 +241,7 @@ def test_entry_point():
     from pathlib import Path
 
     text = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text()
-    assert 'ctm-trials-report = "ctm.trials_report_cli:main"' in text
+    assert 'ctm-trials-report = "ctm.cli.trials_report:main"' in text
 
 
 @pytest.fixture(autouse=True)

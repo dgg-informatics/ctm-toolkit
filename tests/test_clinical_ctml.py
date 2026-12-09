@@ -4,12 +4,12 @@ import copy
 import pytest
 from llm_fakes import QueuedClient
 
-from ctm.transformers.clinical_ctml import (
+from ctm.curation.clinical_ctml import (
     CLINICAL_SYSTEM_PROMPT,
     draft_clinical,
     keep_clinical,
 )
-from ctm.transformers.llm_common import _cache_key
+from ctm.curation.llm_common import _cache_key
 
 VALID = {"Breast", "Lung"}
 REVIEWED = {"breast": {"oncotree": "Breast", "type": "solid"},
@@ -90,19 +90,8 @@ def test_clinical_empty_trial():
     assert client.call_count == 0
 
 
-def test_clinical_strips_pre_2_4_entries():
-    legacy = {"source": "eligibility.inclusion", "text": "Age >= 18",
-              "suggested_node": {"clinical": {"age_numerical": ">=18"}}, "transferred_to_match": True}
-    refs = [{"trial_nct": "NCT1", "biomarker": "BRAF", "section": "eligibility"}]
-    trial = _trial(_llm_curation={"_ctml_suggestions": [copy.deepcopy(legacy)],
-                                  "biomarker_references": copy.deepcopy(refs)})
-    cur = _draft(trial, QueuedClient(["null"] * 3))["_llm_curation"]
-    assert legacy not in cur["_ctml_suggestions"]
-    assert "biomarker_references" not in cur
-
-
 def test_clinical_cache_key_is_stage_scoped():
-    from ctm.transformers.clinical_ctml import PROMPT_VERSION
+    from ctm.curation.clinical_ctml import PROMPT_VERSION
 
     cache = {}
     trial = {"eligibility": {"inclusion": [_crit("Age >= 18")]}}
@@ -120,17 +109,10 @@ def test_draft_clinical_does_not_mutate_input():
     assert trial == before
 
 
-def test_clinical_drops_a_legacy_top_level_suggestions_key():
-    trial = _trial(_ctml_suggestions=[{"source": "eligibility.inclusion", "suggested_node": None}])
-    drafted = _draft(trial, QueuedClient(["null"] * 3))
-    assert "_ctml_suggestions" not in drafted
-    assert "_ctml_suggestions" in drafted["_llm_curation"]
-
-
 # ── final-review fixes ───────────────────────────────────────────────────────
 
 def test_clinical_prompt_change_misses_the_cache(monkeypatch):
-    from ctm.transformers import clinical_ctml
+    from ctm.curation import clinical_ctml
 
     cache, trial = {}, {"_summary": {"long_title": "t"}}
     client = QueuedClient(["null", "null"])
@@ -151,7 +133,7 @@ def test_clinical_handles_fenced_and_empty_responses():
 def test_age_must_be_years_with_a_plain_operator():
     """matchengine reads age_numerical as years (decimals = months) and has no '!'
     for age: '>547' (days) matches nobody and '!>=18' crashes its transformer."""
-    from ctm.transformers.llm_common import _validate_node
+    from ctm.curation.llm_common import _validate_node
     for bad in (">547", "!>=18", "18", ">=abc", "=>18"):
         assert _validate_node({"clinical": {"age_numerical": bad}}, VALID) is None, bad
     for good in (">=18", "<25", ">1.5", "<=0.5", "==21"):

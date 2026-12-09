@@ -126,16 +126,6 @@ def test_suggestions_may_grow_but_curation_keys_are_fixed():
         LlmCuration.model_validate({"something_new": []})
 
 
-@pytest.mark.parametrize("legacy_key", ["biomarker_references", "final_suggested_ctml"])
-def test_pre_2_4_curation_keys_are_rejected(legacy_key):
-    """Removed in 3.0.0: the stages strip them, so a stored doc carrying one
-    means something bypassed the pipeline."""
-    from ctm.schemas.storage import LlmCuration
-
-    with pytest.raises(ValidationError):
-        LlmCuration.model_validate({legacy_key: []})
-
-
 def test_a_suggestion_without_node_type_is_rejected():
     from ctm.schemas.storage import LlmCuration
 
@@ -221,5 +211,3 @@ def test_molecular_ref_origin():
         assert MolecularGenomicRef.model_validate({**base, "origin": origin}).origin == origin
     with pytest.raises(ValidationError):
         MolecularGenomicRef.model_validate({**base, "origin": "maybe"})
-
-

@@ -10,7 +10,7 @@ import os
 
 import pytest
 
-from ctm.pipelines import Stage, newest_file, run_stages
+from ctm.pipeline.stages import Stage, newest_file, run_stages
 
 # ── The step runner ──────────────────────────────────────────────────────────
 
@@ -117,7 +117,8 @@ def _patient_args(**kwargs):
 def test_load_patients_threads_one_bundle_path_through_both_stages(tmp_path):
     """The bug this pipeline exists to remove: the load stage reading a path it
     guessed rather than the one the normalize stage actually wrote."""
-    from ctm import load_patients_cli, mm_cli
+    from ctm.cli import load_patients as load_patients_cli
+    from ctm.cli import mm as mm_cli
 
     workbook = tmp_path / "2026-10-05-patients.xlsx"
     workbook.touch()
@@ -134,7 +135,8 @@ def test_load_patients_threads_one_bundle_path_through_both_stages(tmp_path):
 
 
 def test_load_patients_passes_optional_flags_on(tmp_path):
-    from ctm import load_patients_cli, mm_cli
+    from ctm.cli import load_patients as load_patients_cli
+    from ctm.cli import mm as mm_cli
 
     workbook = tmp_path / "wb.xlsx"
     workbook.touch()
@@ -150,7 +152,7 @@ def test_load_patients_passes_optional_flags_on(tmp_path):
 
 
 def test_load_patients_rejects_a_missing_explicit_workbook(tmp_path, caplog):
-    from ctm import load_patients_cli
+    from ctm.cli import load_patients as load_patients_cli
 
     with pytest.raises(SystemExit):
         load_patients_cli.resolve_workbook(str(tmp_path / "nope.xlsx"))
@@ -159,7 +161,7 @@ def test_load_patients_rejects_a_missing_explicit_workbook(tmp_path, caplog):
 
 def test_load_patients_refuses_to_overwrite_todays_bundle(tmp_path, monkeypatch, caplog):
     """A second same-day load would silently replace the morning's bundle."""
-    from ctm import load_patients_cli
+    from ctm.cli import load_patients as load_patients_cli
 
     monkeypatch.setenv("PATIENT_EXPORT_DIR", str(tmp_path))
     (tmp_path / "2026-10-05_patients.json").touch()
@@ -174,7 +176,7 @@ def test_load_patients_refuses_to_overwrite_todays_bundle(tmp_path, monkeypatch,
 @pytest.fixture
 def quiet_main(monkeypatch, tmp_path):
     """Run load_patients_cli.main without touching .env or the real log setup."""
-    from ctm import load_patients_cli
+    from ctm.cli import load_patients as load_patients_cli
 
     monkeypatch.setattr(load_patients_cli, "load_env", lambda: None)
     monkeypatch.setattr(load_patients_cli, "configure_logging", lambda **_: None)
@@ -184,7 +186,8 @@ def quiet_main(monkeypatch, tmp_path):
 
 
 def test_load_patients_straylight_stages(tmp_path):
-    from ctm import load_patients_cli, mm_cli
+    from ctm.cli import load_patients as load_patients_cli
+    from ctm.cli import mm as mm_cli
 
     bundle = tmp_path / "2026-12-09_patients.json"
     stages = load_patients_cli.build_stages(
@@ -203,13 +206,13 @@ def test_load_patients_workbook_with_straylight_source_fails(quiet_main, caplog)
 
 
 def test_load_patients_default_source_is_workbook():
-    from ctm import load_patients_cli
+    from ctm.cli import load_patients as load_patients_cli
 
     assert load_patients_cli.build_parser().parse_args([]).source == "workbook"
 
 
 def test_load_patients_straylight_dry_run_lists_stages(quiet_main, monkeypatch, caplog):
-    from ctm import straylight
+    from ctm.patients.sources.straylight import reader as straylight
 
     def must_not_fetch(**_):
         raise AssertionError("a dry run must not call straylight")

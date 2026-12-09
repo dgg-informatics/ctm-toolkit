@@ -154,32 +154,11 @@ class RawWestTrial(BaseModel):
     nct_id: str | None = None
 
 
-class RawSparrowTrial(BaseModel):
-    """One row from the legacy Sparrow marketing trials Excel sheet.
-
-    Superseded by RawDdotsTrial but deliberately unchanged: the two sources stay
-    separate models so a trial's provenance is unambiguous from its shape alone.
-    """
-    study_name: str | None = None           # Study Name
-    description: str | None = None          # Description
-    contact_name: str | None = None         # Contact Name
-    contact_phone: str | None = None        # Contact Phone Number
-    trial_category: str | None = None       # Trial Category
-    trial_subcategory: str | None = None    # Trial SubCategory
-    nct_id: str | None = None              # NCT # (cleaned)
-    contact_email: str | None = None        # Contact Email
-    pi: str | None = None                   # PI
-
-
 class RawDdotsTrial(BaseModel):
     """One protocol from the DDOTS /protocol endpoint — Sparrow's own registry.
 
     Field names mirror the API's exactly (lowercased from its UPPERCASE COLUMNS),
     the same convention the Excel models follow for their sheet columns.
-
-    Kept separate from RawSparrowTrial rather than merged into it so that
-    ``_raw._ddots`` vs ``_raw._sparrow`` tells you which pipeline produced a trial
-    without inspecting ``entity``.
 
     ``eligibility`` is stored and otherwise unused. The normalized
     inclusion/exclusion structure still comes from ClinicalTrials.gov, because

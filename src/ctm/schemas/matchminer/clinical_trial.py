@@ -1,9 +1,9 @@
 """Normalized clinical trial schema shared across all trial sources.
 
 ClinicalTrialNormalized is the common output model for:
-  - AMC XML export     (raw_amc_to_ctml)
-  - ClinicalTrials.gov (raw_ctgov_to_ctml)
-  - Future sources     (Sparrow, West, etc.)
+  - AMC XML export     (trials.sources.amc)
+  - ClinicalTrials.gov (trials.sources.ctgov), which DDOTS (Sparrow) and West
+    resolve their NCT numbers through
 
 The treatment_list structure mirrors the MatchMiner CTML format so these
 documents can be loaded into a MatchMiner trial collection with minimal
@@ -77,7 +77,7 @@ class ClinicalTrialNormalized(BaseModel):
     protocol_no: str | None = None
     nct_id: str | None = None
     status: str | None = None
-    entity: str | None = None          # source: "amc" | "ctgov" | "sparrow" | etc.
+    entity: str | None = None          # source: "amc" | "ctgov" | "sparrow-api" | "west"
     treatment_list: CtmlTreatmentList = Field(default_factory=CtmlTreatmentList)
     eligibility: CtmlEligibility = Field(default_factory=CtmlEligibility)
     summary: dict = Field(default_factory=dict)  # serialized as "_summary" by to_ctml_dict()
