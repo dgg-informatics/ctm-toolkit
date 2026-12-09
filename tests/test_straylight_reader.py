@@ -129,3 +129,21 @@ def test_server_cap_below_page_size_still_reads_everything():
     rows = straylight.fetch_rows("interop_matchminer", "id", base_url=BASE, api_key=KEY,
                                  order="id", page_size=1000, get=fake)
     assert [r["id"] for r in rows] == list(range(1200))
+
+
+def test_safe_url_drops_credentials():
+    from ctm.straylight import safe_url
+
+    assert safe_url("postgresql://user:s3cret@localhost:5432/postgres") == \
+        "postgresql://localhost:5432/postgres"
+    assert safe_url("http://localhost:8000") == "http://localhost:8000"
+
+
+def test_unreachable_error_never_shows_credentials(monkeypatch):
+    def refuse(*_a, **_k):
+        raise urllib.error.URLError("refused")
+
+    monkeypatch.setattr(straylight.urllib.request, "urlopen", refuse)
+    with pytest.raises(straylight.StraylightError) as exc:
+        straylight.http_get("http://user:s3cret@localhost:8000/rest/v1/x", {})
+    assert "s3cret" not in str(exc.value)

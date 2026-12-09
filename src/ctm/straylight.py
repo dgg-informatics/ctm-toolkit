@@ -56,8 +56,15 @@ def straylight_config() -> tuple[str, str]:
     return os.environ["STRAYLIGHT_URL"].strip().rstrip("/"), os.environ["STRAYLIGHT_API_KEY"].strip()
 
 
-def _origin(url: str) -> str:
+def safe_url(url: str) -> str:
+    """The URL without any user:password@, for log lines and error messages."""
     parts = urllib.parse.urlsplit(url)
+    host = parts.netloc.rpartition("@")[2]
+    return urllib.parse.urlunsplit(parts._replace(netloc=host))
+
+
+def _origin(url: str) -> str:
+    parts = urllib.parse.urlsplit(safe_url(url))
     return f"{parts.scheme}://{parts.netloc}"
 
 

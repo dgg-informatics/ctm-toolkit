@@ -219,3 +219,11 @@ def test_load_patients_straylight_dry_run_lists_stages(quiet_main, monkeypatch, 
     quiet_main(["--source", "straylight", "--dry-run"])
     assert "ctm-mm patients --source straylight" in caplog.text
     assert "http://localhost:8000" in caplog.text
+
+
+def test_load_patients_straylight_begin_line_hides_credentials(quiet_main, monkeypatch, caplog):
+    monkeypatch.setenv("STRAYLIGHT_URL", "postgresql://user:s3cret@localhost:5432/postgres")
+    caplog.set_level(logging.INFO)
+    quiet_main(["--source", "straylight", "--dry-run"])
+    assert "s3cret" not in caplog.text
+    assert "localhost:5432" in caplog.text

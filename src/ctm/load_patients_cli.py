@@ -31,6 +31,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from ctm import straylight
 from ctm.logging_config import (
     add_logging_arguments,
     command_context,
@@ -150,8 +151,8 @@ def main(argv: list[str] | None = None) -> None:
         if args.source == "straylight":
             workbook = None
             bundle = resolve_bundle(args.out, run_date)
-            # The URL only — the key never reaches a log line.
-            url = os.environ.get("STRAYLIGHT_URL") or "STRAYLIGHT_URL unset"
+            # The URL only, minus any user:password@ — the key never reaches a log line.
+            url = straylight.safe_url(os.environ.get("STRAYLIGHT_URL") or "STRAYLIGHT_URL unset")
             log_event(log, "patients.begin", "Loading from straylight (%s) → %s", url, bundle,
                       source="straylight", bundle=str(bundle), run_date=run_date)
         else:
