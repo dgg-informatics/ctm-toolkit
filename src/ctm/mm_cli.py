@@ -78,9 +78,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_patients.add_argument("excel", metavar="EXCEL", nargs="?",
                             help="Path to the filled-in patient-data workbook (.xlsx). "
-                                 "Omit to read the newest .xlsx in PATIENT_RAW_DIR")
+                                 "Omit to read the newest .xlsx in PATIENT_RAW_DIR. "
+                                 "--source workbook only")
+    p_patients.add_argument("--source", choices=("workbook", "straylight"), default="workbook",
+                            help="Where patients come from: the Excel workbook (default), or "
+                                 "straylight's manual reports over PostgREST (beta; needs "
+                                 "STRAYLIGHT_URL and STRAYLIGHT_API_KEY in .env, and sl registry "
+                                 "run after the last sl ingest)")
     p_patients.add_argument("--pt-uuid", dest="pt_uuid", metavar="ID[,ID...]",
-                            help="Filter to one or more patients by pt_uuid (comma-separated, e.g. pt_0000001,pt_0000002)")
+                            help="Filter to one or more patients by pt_uuid (comma-separated, e.g. "
+                                 "pt_0000001,pt_0000002). With --source straylight, these are "
+                                 "registry pt_uuids")
     p_patients.add_argument("--out", metavar="PATH",
                             help="Write the bundle here instead of the canonical "
                                  "PATIENT_EXPORT_DIR path")
@@ -367,31 +375,14 @@ def _build_extras(patients: list, metadata: list, findings: list) -> dict:
     return {"patients": patients_out}
 
 
-def _cmd_raw_to_mm(args) -> None:
-    from ctm.transformers.excel_reader import read_and_normalize
+def build_bundle(patients: list, metadata: list, findings: list) -> dict:
+    """``{clinical, genomic, extras}`` from normalized models — shared by every
+    patient source, so the workbook and straylight paths cannot drift apart."""
     from ctm.transformers.to_matchminer import (
         latest_genomic_docs,
         to_clinical,
         to_genomic_docs,
     )
-
-    excel_path = _resolve_patient_workbook(args.excel)
-
-    pt_uuid_filter = (
-        {u.strip() for u in args.pt_uuid.split(",") if u.strip()}
-        if args.pt_uuid else None
-    )
-
-    log.info(f"Reading {excel_path} ...")
-    patients, metadata, findings = read_and_normalize(excel_path, pt_uuid_filter=pt_uuid_filter)
-
-    if not patients:
-        fail("no patients found (check --pt-uuid or pt_general sheet)")
-
-    log_event(log, "patients.read",
-              "  %d patient(s)  %d report(s)  %d finding(s)",
-              len(patients), len(metadata), len(findings),
-              patients=len(patients), reports=len(metadata), findings=len(findings))
 
     findings_by_pt: dict[str, list] = defaultdict(list)
     for f in findings:
@@ -426,13 +417,71 @@ def _cmd_raw_to_mm(args) -> None:
 
     # Only the newest report's doc per variant goes to matching; the older rows
     # remain in patient_data.
-    all_genomic = latest_genomic_docs(all_genomic)
-
-    output = {
+    return {
         "clinical": all_clinical,
-        "genomic": all_genomic,
+        "genomic": latest_genomic_docs(all_genomic),
         "extras": _build_extras(patients, metadata, findings),
     }
+
+
+def _read_workbook_patients(args, pt_uuid_filter) -> tuple[list, list, list]:
+    from ctm.transformers.excel_reader import read_and_normalize
+
+    excel_path = _resolve_patient_workbook(args.excel)
+    log.info(f"Reading {excel_path} ...")
+    return read_and_normalize(excel_path, pt_uuid_filter=pt_uuid_filter)
+
+
+def _read_straylight_patients(args, pt_uuid_filter) -> tuple[list, list, list]:
+    """Manual reports from straylight (beta). ``straylight.fetch_manual`` is looked
+    up on the module so tests can replace it."""
+    from ctm import straylight
+    from ctm.transformers.normalize_straylight import to_models
+
+    if args.excel:
+        fail("EXCEL is for --source workbook; drop it with --source straylight")
+    try:
+        report_rows, finding_rows = straylight.fetch_manual()
+    except straylight.StraylightError as exc:
+        fail("straylight: %s", exc)
+    if not report_rows:
+        fail("straylight has no manual reports — did sl ingest --source manual run?")
+    log_event(log, "straylight.fetched", "  straylight: %d report(s), %d finding row(s)",
+              len(report_rows), len(finding_rows),
+              reports=len(report_rows), findings=len(finding_rows))
+
+    models = to_models(report_rows, finding_rows, pt_uuid_filter=pt_uuid_filter)
+    if models.unlinked:
+        log.warning("  %d report(s) skipped: no registry link (run sl registry?): %s",
+                    len(models.unlinked), ", ".join(models.unlinked),
+                    extra={"event": "straylight.reports_unlinked",
+                           "count": len(models.unlinked), "report_uuids": models.unlinked})
+    if models.undated:
+        log.warning("  %d report(s) skipped: no report_date: %s",
+                    len(models.undated), ", ".join(models.undated),
+                    extra={"event": "straylight.reports_undated",
+                           "count": len(models.undated), "report_uuids": models.undated})
+    return models.patients, models.metadata, models.findings
+
+
+def _cmd_raw_to_mm(args) -> None:
+    pt_uuid_filter = (
+        {u.strip() for u in args.pt_uuid.split(",") if u.strip()}
+        if args.pt_uuid else None
+    )
+
+    read = _read_straylight_patients if args.source == "straylight" else _read_workbook_patients
+    patients, metadata, findings = read(args, pt_uuid_filter)
+
+    if not patients:
+        fail("no patients found (check --pt-uuid or pt_general sheet)")
+
+    log_event(log, "patients.read",
+              "  %d patient(s)  %d report(s)  %d finding(s)",
+              len(patients), len(metadata), len(findings),
+              patients=len(patients), reports=len(metadata), findings=len(findings))
+
+    output = build_bundle(patients, metadata, findings)
     json_str = json.dumps(output, indent=2, default=str)
 
     # Canonical dated export by default — the disk copy that makes the patient

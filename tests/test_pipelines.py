@@ -5,6 +5,7 @@ behaviours that matter are stop-at-first-failure and a non-zero exit (which is
 what turns a failed cron run into mail). ctm-pipeline and ctm-apply-edits have
 their own file, test_ctm_pipeline.py.
 """
+import logging
 import os
 
 import pytest
@@ -109,7 +110,7 @@ def _patient_args(**kwargs):
     import argparse
 
     base = {"workbook": None, "out": None, "pt_uuid": None, "patient_db": None,
-            "run_date": None, "dry_run": False}
+            "run_date": None, "dry_run": False, "source": "workbook"}
     return argparse.Namespace(**{**base, **kwargs})
 
 
@@ -166,3 +167,55 @@ def test_load_patients_refuses_to_overwrite_todays_bundle(tmp_path, monkeypatch,
         load_patients_cli.resolve_bundle(None, "2026-10-05")
     assert "already exists" in caplog.text
     assert load_patients_cli.resolve_bundle(str(tmp_path / "x.json"), "2026-10-05")
+
+
+# ── ctm-load-patients --source straylight (beta) ─────────────────────────────
+
+@pytest.fixture
+def quiet_main(monkeypatch, tmp_path):
+    """Run load_patients_cli.main without touching .env or the real log setup."""
+    from ctm import load_patients_cli
+
+    monkeypatch.setattr(load_patients_cli, "load_env", lambda: None)
+    monkeypatch.setattr(load_patients_cli, "configure_logging", lambda **_: None)
+    monkeypatch.setenv("PATIENT_EXPORT_DIR", str(tmp_path))
+    monkeypatch.setenv("STRAYLIGHT_URL", "http://localhost:8000")
+    return load_patients_cli.main
+
+
+def test_load_patients_straylight_stages(tmp_path):
+    from ctm import load_patients_cli, mm_cli
+
+    bundle = tmp_path / "2026-12-09_patients.json"
+    stages = load_patients_cli.build_stages(
+        None, bundle, _patient_args(source="straylight", pt_uuid="reg-1"))
+    assert [s.label for s in stages] == [
+        "ctm-mm patients --source straylight", f"ctm-mm load {bundle.name}"]
+    parsed = mm_cli.build_parser().parse_args(
+        ["patients", "--source", "straylight", "--out", str(bundle), "--pt-uuid", "reg-1"])
+    assert (parsed.source, parsed.excel, parsed.pt_uuid) == ("straylight", None, "reg-1")
+
+
+def test_load_patients_workbook_with_straylight_source_fails(quiet_main, caplog):
+    with pytest.raises(SystemExit):
+        quiet_main(["--source", "straylight", "--workbook", "x.xlsx"])
+    assert "--workbook" in caplog.text
+
+
+def test_load_patients_default_source_is_workbook():
+    from ctm import load_patients_cli
+
+    assert load_patients_cli.build_parser().parse_args([]).source == "workbook"
+
+
+def test_load_patients_straylight_dry_run_lists_stages(quiet_main, monkeypatch, caplog):
+    from ctm import straylight
+
+    def must_not_fetch(**_):
+        raise AssertionError("a dry run must not call straylight")
+
+    monkeypatch.setattr(straylight, "fetch_manual", must_not_fetch)
+    caplog.set_level(logging.INFO)
+    quiet_main(["--source", "straylight", "--dry-run"])
+    assert "ctm-mm patients --source straylight" in caplog.text
+    assert "http://localhost:8000" in caplog.text
