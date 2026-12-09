@@ -25,7 +25,7 @@ This repo prepares data from various sources to integrate with popular open-sour
 | `ctm-apply-edits` | Merge a file of hand-edited trials into the master, any day |
 | `ctm-review` | Browser page to verify / edit / delete / add one trial's match leaves; applies through `ctm-apply-edits` and logs every change to `curation_reviews` |
 | `ctm-trials-report` | Summary of a weekly run: totals, new/changed/deleted trials, match clauses built, what needs a look |
-| `ctm-load-patients` | Normalize a patient workbook and load it into the patient database |
+| `ctm-load-patients` | Normalize patients from a workbook, or from straylight with `--source straylight` (beta), and load them into the patient database |
 
 Every command supports `--help`, plus `-v` (console DEBUG) and `-q` (errors only).
 
@@ -667,7 +667,7 @@ the old wrapper's `set -a; . /etc/ctm/.env; set +a` was doing.
 | `ctm-apply-edits` | `05` add-manual (`curated_by: manual-edit`) → `06` trials-merge → `07` trials-filter. `--file` names the edited trials; start them from the latest `06_master_trials`, which already holds earlier edits |
 | `ctm-review` | Serves a review page on `127.0.0.1:8765` (`--port`). Apply writes the edited trials to a temp file and runs `ctm-apply-edits` on it (`--db`, `--reviewer` passed through); on exit 0 it logs each action to `curation_reviews` |
 | `ctm-trials-report` | Read-only. Prints the run's summary to stdout (the Monday cron mail) and writes `MASTER_TRIAL_EXPORT_DIR/trials_report-<db>.txt`. `--db` reports on any past run; `--no-file` prints only. Chained with `;`, so it still reports where the pipeline stopped when it fails |
-| `ctm-load-patients` | `ctm-mm patients` → `ctm-mm load`. Reads the newest `*.xlsx` in `PATIENT_RAW_DIR` unless `--workbook` names one |
+| `ctm-load-patients` | `ctm-mm patients` → `ctm-mm load`. Reads the newest `*.xlsx` in `PATIENT_RAW_DIR` unless `--workbook` names one; `--source straylight` (beta) reads straylight instead |
 
 All three take `--dry-run`, which lists the stages without running them.
 
@@ -677,6 +677,29 @@ by hand — the kind of step that gets skipped, and a skipped patient load is
 exactly the stale-cohort failure the reconciler is there to catch. The bundle is
 written to disk *before* it is loaded, so a Mongo failure still leaves you the
 normalized file.
+
+**Patients from straylight (beta).** `ctm-load-patients --source straylight`
+reads straylight's manual reports (`lab = 'manual'`) over its PostgREST API
+instead of a workbook: `report_metadata` for the clinical fields and
+`interop_matchminer` for the findings. It is run by hand, never by cron:
+
+```bash
+sl ingest --source manual        # in straylight
+sl registry                      # links reports to patients; must follow every ingest
+ctm-load-patients --source straylight
+```
+
+- `.env` needs `STRAYLIGHT_URL` (the Supabase gateway, e.g. `http://localhost:8000`)
+  and `STRAYLIGHT_API_KEY`, the **service_role** key: `report_metadata` holds PHI.
+- `SAMPLE_ID` is straylight's registry `pt_uuid`, not the workbook's. A report
+  `sl registry` could not link is skipped and named in a warning.
+- `VITAL_STATUS` is always `alive`; straylight does not carry it.
+- `patient_data` is still written, from `report_metadata`, without the workbook's
+  extra columns.
+- `ctm-status`'s stale-cohort `←` marker compares workbook timestamps, so it says
+  nothing about straylight loads.
+
+The workbook source is deprecated once this is out of beta.
 
 **"Newest" means modification time**, not the date in a filename. `touch` changes
 it, and a plain `cp` sets it to now — so copying in an older file makes it the
