@@ -1,19 +1,23 @@
 """Read patients and their findings from straylight over its PostgREST API (beta).
 
 straylight (a separate repo) keeps every lab's reports in Postgres behind
-Supabase. ``ctm-load-patients --source straylight`` reads two things from it, both
-built by ``sl registry``:
+Supabase. ``ctm-load-patients --source straylight`` reads three views, and nothing else:
 
-  patient                  one row per person. Only those with an OncoTree diagnosis
-                           are read; the rest can't match on cancer type
-  interop_matchminer_link  one row per finding from any lab, with its patient's
-                           ``pt_uuid`` and its report's date
+  interop_matchminer_patient  one row per patient with a report. Only those with an
+                              OncoTree diagnosis are read; the rest can't match on
+                              cancer type
+  interop_matchminer_link     one row per finding from any lab, with its patient's
+                              ``pt_uuid`` and its report's date
+  interop_matchminer_status   whether ``sl registry`` has run since the last ingest
+
+They are straylight's contract with ctm (its ``src/straylight/handoff.py``): their columns
+stay put while the tables behind them change. Don't read straylight's tables directly.
 
 Two ``.env`` keys:
 
   STRAYLIGHT_URL      the Supabase gateway, e.g. http://localhost:8000
                       (``/rest/v1/<table>`` is appended here)
-  STRAYLIGHT_API_KEY  the **service_role** key. ``patient`` holds names,
+  STRAYLIGHT_API_KEY  the **service_role** key. The patient view holds names,
                       MRNs and dates of birth; keep this key on the server.
 
 The key travels in two headers (``apikey`` and ``Authorization: Bearer``) and
@@ -112,16 +116,15 @@ def fetch_rows(table: str, select: str, *, base_url: str, api_key: str, order: s
 def fetch_patients(*, get: HttpGet = http_get) -> tuple[list[dict], list[dict]]:
     """``(patient_rows, finding_rows)``: patients with a diagnosis, and every lab's findings."""
     base_url, api_key = straylight_config()
-    # sl ingest drops its lab's links, which hides those findings from the view until
-    # sl registry runs again. Conflicts do have a link row, so they don't count here.
-    unlinked = fetch_rows("report_metadata", "report_uuid,report_patient_link(report_uuid)",
-                          base_url=base_url, api_key=api_key, order="report_uuid",
-                          filters={"report_patient_link": "is.null"}, get=get)
-    if unlinked:
-        raise StraylightError(f"{len(unlinked)} report(s) were ingested after the registry was built; "
+    # Findings ingested since the last sl registry aren't in the view yet.
+    status = fetch_rows("interop_matchminer_status", "unlinked_reports", base_url=base_url,
+                        api_key=api_key, order="unlinked_reports", get=get)
+    if unlinked := sum(row["unlinked_reports"] for row in status):
+        raise StraylightError(f"{unlinked} report(s) were ingested after the registry was built; "
                               "run sl registry in straylight, then load again")
-    patients = fetch_rows("patient", PATIENT_SELECT, base_url=base_url, api_key=api_key,
-                          order="pt_uuid", filters={"oncotree_primary_diagnosis": "not.is.null"}, get=get)
+    patients = fetch_rows("interop_matchminer_patient", PATIENT_SELECT, base_url=base_url,
+                          api_key=api_key, order="pt_uuid",
+                          filters={"oncotree_primary_diagnosis": "not.is.null"}, get=get)
     findings = fetch_rows("interop_matchminer_link", FINDING_SELECT, base_url=base_url,
                           api_key=api_key, order="id", get=get)
     return patients, findings

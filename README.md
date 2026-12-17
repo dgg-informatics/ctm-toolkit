@@ -215,9 +215,9 @@ not free text, or it won't match.
 
 ### Straylight (beta)
 
-Reads two things from straylight over PostgREST: the `patient` table, and the
-`interop_matchminer_link` view, which has every lab's findings with their patient and
-report date. By hand only:
+Reads straylight's `interop_matchminer_patient` and `interop_matchminer_link` views over
+PostgREST: the patients, and every lab's findings. Those views are a fixed format that
+straylight keeps stable (its `src/straylight/handoff.py`); don't read its tables. By hand only:
 
 ```bash
 sl ingest --source manual && sl registry     # in straylight; always rerun sl registry after an ingest

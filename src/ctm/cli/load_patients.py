@@ -18,8 +18,8 @@ Usage:
   ctm-load-patients --source straylight   patients and findings from straylight (beta)
   ctm-load-patients --dry-run             list the stages, change nothing
 
-``--source straylight`` (beta) reads straylight's ``patient`` table and
-``interop_matchminer_link`` view, every lab included, over PostgREST
+``--source straylight`` (beta) reads straylight's ``interop_matchminer_*``
+views, every lab included, over PostgREST
 (``ctm.patients.sources.straylight.reader``) instead of a workbook. ``SAMPLE_ID`` is
 then straylight's registry ``pt_uuid``, so run ``sl registry`` after ``sl ingest`` first.
 """

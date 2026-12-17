@@ -70,18 +70,21 @@ def straylight_env(monkeypatch):
 
 
 def test_fetch_patients_reads_diagnosed_patients_and_every_labs_findings(straylight_env):
-    fake = FakeStraylight(patient=[{"pt_uuid": "p1"}], interop_matchminer_link=[{"id": 1}])
+    fake = FakeStraylight(interop_matchminer_status=[{"unlinked_reports": 0}],
+                          interop_matchminer_patient=[{"pt_uuid": "p1"}], interop_matchminer_link=[{"id": 1}])
     assert straylight.fetch_patients(get=fake) == ([{"pt_uuid": "p1"}], [{"id": 1}])
-    assert "oncotree_primary_diagnosis=not.is.null" in fake.urls["patient"]
+    assert "oncotree_primary_diagnosis=not.is.null" in fake.urls["interop_matchminer_patient"]
     assert "lab=" not in fake.urls["interop_matchminer_link"]
+    # Only straylight's handoff views: its tables may change without notice.
+    assert set(fake.urls) == {"interop_matchminer_status", "interop_matchminer_patient", "interop_matchminer_link"}
 
 
 def test_fetch_patients_stops_when_reports_were_ingested_after_the_registry(straylight_env):
     """Their findings are missing from the view, so loading would silently lose a lab."""
-    fake = FakeStraylight(report_metadata=[{"report_uuid": "r1"}], patient=[{"pt_uuid": "p1"}])
+    fake = FakeStraylight(interop_matchminer_status=[{"unlinked_reports": 1}],
+                          interop_matchminer_patient=[{"pt_uuid": "p1"}])
     with pytest.raises(straylight.StraylightError, match=r"1 report\(s\) .* run sl registry"):
         straylight.fetch_patients(get=fake)
-    assert "report_patient_link=is.null" in fake.urls["report_metadata"]
 
 
 def test_headers_carry_key_both_ways():
