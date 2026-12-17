@@ -33,35 +33,61 @@ def _offsets(fake):
 
 def test_fetch_rows_pages_until_empty_page():
     fake = FakeGet([{"id": i} for i in range(2500)])
-    rows = straylight.fetch_rows("interop_matchminer", "id", base_url=BASE, api_key=KEY,
+    rows = straylight.fetch_rows("interop_matchminer_link", "id", base_url=BASE, api_key=KEY,
                                  order="id", page_size=1000, get=fake)
     assert [r["id"] for r in rows] == list(range(2500))
     assert _offsets(fake) == [0, 1000, 2000, 2500]
     for url, _ in fake.calls:
-        assert url.startswith(f"{BASE}/rest/v1/interop_matchminer?")
-        assert "lab=eq.manual" in url
+        assert url.startswith(f"{BASE}/rest/v1/interop_matchminer_link?")
         assert "order=id" in url
 
 
 def test_fetch_rows_exact_multiple_of_page():
     fake = FakeGet([{"id": i} for i in range(1000)])
-    rows = straylight.fetch_rows("interop_matchminer", "id", base_url=BASE, api_key=KEY,
+    rows = straylight.fetch_rows("interop_matchminer_link", "id", base_url=BASE, api_key=KEY,
                                  order="id", page_size=1000, get=fake)
     assert len(rows) == 1000
     assert _offsets(fake) == [0, 1000]
 
 
-def test_select_keeps_embed_syntax_readable():
-    fake = FakeGet([])
-    straylight.fetch_rows("report_metadata", straylight.REPORT_SELECT, base_url=BASE,
-                          api_key=KEY, order="report_uuid", get=fake)
-    assert "report_patient_link(pt_uuid)" in fake.calls[0][0]
+class FakeStraylight:
+    """Serves each table's rows as one page."""
+
+    def __init__(self, **tables):
+        self.tables = tables
+        self.urls = {}
+
+    def __call__(self, url, headers):
+        table = urllib.parse.urlsplit(url).path.rsplit("/", 1)[-1]
+        self.urls.setdefault(table, url)
+        return self.tables.get(table, []) if "offset=0" in url else []
+
+
+@pytest.fixture
+def straylight_env(monkeypatch):
+    monkeypatch.setenv("STRAYLIGHT_URL", BASE)
+    monkeypatch.setenv("STRAYLIGHT_API_KEY", KEY)
+
+
+def test_fetch_patients_reads_diagnosed_patients_and_every_labs_findings(straylight_env):
+    fake = FakeStraylight(patient=[{"pt_uuid": "p1"}], interop_matchminer_link=[{"id": 1}])
+    assert straylight.fetch_patients(get=fake) == ([{"pt_uuid": "p1"}], [{"id": 1}])
+    assert "oncotree_primary_diagnosis=not.is.null" in fake.urls["patient"]
+    assert "lab=" not in fake.urls["interop_matchminer_link"]
+
+
+def test_fetch_patients_stops_when_reports_were_ingested_after_the_registry(straylight_env):
+    """Their findings are missing from the view, so loading would silently lose a lab."""
+    fake = FakeStraylight(report_metadata=[{"report_uuid": "r1"}], patient=[{"pt_uuid": "p1"}])
+    with pytest.raises(straylight.StraylightError, match=r"1 report\(s\) .* run sl registry"):
+        straylight.fetch_patients(get=fake)
+    assert "report_patient_link=is.null" in fake.urls["report_metadata"]
 
 
 def test_headers_carry_key_both_ways():
     fake = FakeGet([])
-    straylight.fetch_rows("report_metadata", "report_uuid", base_url=BASE, api_key=KEY,
-                          order="report_uuid", get=fake)
+    straylight.fetch_rows("patient", "pt_uuid", base_url=BASE, api_key=KEY,
+                          order="pt_uuid", get=fake)
     url, headers = fake.calls[0]
     assert headers["apikey"] == KEY
     assert headers["Authorization"] == f"Bearer {KEY}"
@@ -69,7 +95,7 @@ def test_headers_carry_key_both_ways():
 
 
 def test_http_error_message_has_no_key(monkeypatch):
-    url = f"{BASE}/rest/v1/report_metadata?select=report_uuid&lab=eq.manual"
+    url = f"{BASE}/rest/v1/patient?select=pt_uuid"
 
     def urlopen(request, timeout=None):
         body = io.BytesIO(json.dumps({"message": "JWT invalid"}).encode())
@@ -81,7 +107,7 @@ def test_http_error_message_has_no_key(monkeypatch):
     message = str(exc.value)
     assert "401" in message
     assert "JWT invalid" in message
-    assert "/rest/v1/report_metadata" in message
+    assert "/rest/v1/patient" in message
     assert KEY not in message
     assert "apikey" not in message
 
@@ -92,7 +118,7 @@ def test_connection_refused_names_url(monkeypatch):
 
     monkeypatch.setattr(straylight.urllib.request, "urlopen", urlopen)
     with pytest.raises(straylight.StraylightError) as exc:
-        straylight.http_get(f"{BASE}/rest/v1/report_metadata?x=1", {"apikey": KEY})
+        straylight.http_get(f"{BASE}/rest/v1/patient?x=1", {"apikey": KEY})
     assert "http://localhost:8000" in str(exc.value)
     assert KEY not in str(exc.value)
 
@@ -126,7 +152,7 @@ def test_server_cap_below_page_size_still_reads_everything():
             return super().__call__(url, headers)[:500]
 
     fake = CappedGet([{"id": i} for i in range(1200)])
-    rows = straylight.fetch_rows("interop_matchminer", "id", base_url=BASE, api_key=KEY,
+    rows = straylight.fetch_rows("interop_matchminer_link", "id", base_url=BASE, api_key=KEY,
                                  order="id", page_size=1000, get=fake)
     assert [r["id"] for r in rows] == list(range(1200))
 

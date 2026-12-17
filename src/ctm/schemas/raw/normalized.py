@@ -75,6 +75,7 @@ class Patient(BaseModel):
     referring_clinician: str | None = None
     source: str | None = None            # how this patient row was captured, e.g. "manual"
     trb_date: date | None = None         # when the patient was seen at tumor review board
+    latest_report_date: date | None = None  # straylight only; the workbook's is computed from its reports
     raw: dict[str, Any] = {}            # any other pt_general column, keyed by column name
 
 

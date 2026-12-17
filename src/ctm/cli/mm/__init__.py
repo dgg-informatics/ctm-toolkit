@@ -83,7 +83,8 @@ def build_parser() -> argparse.ArgumentParser:
                                  "--source workbook only")
     p_patients.add_argument("--source", choices=("workbook", "straylight"), default="workbook",
                             help="Where patients come from: the Excel workbook (default), or "
-                                 "straylight's manual reports over PostgREST (beta; needs "
+                                 "straylight's patients and every lab's findings over "
+                                 "PostgREST (beta; needs "
                                  "STRAYLIGHT_URL and STRAYLIGHT_API_KEY in .env, and sl registry "
                                  "run after the last sl ingest)")
     p_patients.add_argument("--pt-uuid", dest="pt_uuid", metavar="ID[,ID...]",

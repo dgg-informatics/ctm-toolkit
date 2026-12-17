@@ -15,14 +15,13 @@ spreadsheet.
 Usage:
   ctm-load-patients                       the newest .xlsx in PATIENT_RAW_DIR
   ctm-load-patients --workbook PATH       a specific workbook
-  ctm-load-patients --source straylight   straylight's manual reports (beta)
+  ctm-load-patients --source straylight   patients and findings from straylight (beta)
   ctm-load-patients --dry-run             list the stages, change nothing
 
-``--source straylight`` (beta) reads straylight's ``report_metadata`` and
-``interop_matchminer`` over PostgREST (``ctm.patients.sources.straylight.reader``) instead of a
-workbook. ``SAMPLE_ID`` is then straylight's registry ``pt_uuid``, so run
-``sl registry`` after ``sl ingest`` first. The workbook source is deprecated
-once this is out of beta.
+``--source straylight`` (beta) reads straylight's ``patient`` table and
+``interop_matchminer_link`` view, every lab included, over PostgREST
+(``ctm.patients.sources.straylight.reader``) instead of a workbook. ``SAMPLE_ID`` is
+then straylight's registry ``pt_uuid``, so run ``sl registry`` after ``sl ingest`` first.
 """
 import argparse
 import logging
@@ -116,8 +115,8 @@ def build_parser() -> argparse.ArgumentParser:
                     "into the patient database",
     )
     parser.add_argument("--source", choices=("workbook", "straylight"), default="workbook",
-                        help="workbook (default) or straylight: manual reports read from "
-                             "straylight over PostgREST (beta; needs STRAYLIGHT_URL and "
+                        help="workbook (default) or straylight: patients and every lab's "
+                             "findings over PostgREST (beta; needs STRAYLIGHT_URL and "
                              "STRAYLIGHT_API_KEY, and sl registry run after the last sl ingest)")
     parser.add_argument("--workbook", metavar="PATH",
                         help="Patient workbook (default: newest .xlsx in PATIENT_RAW_DIR). "
