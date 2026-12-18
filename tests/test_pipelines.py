@@ -110,7 +110,8 @@ def _patient_args(**kwargs):
     import argparse
 
     base = {"workbook": None, "out": None, "pt_uuid": None, "patient_db": None,
-            "run_date": None, "dry_run": False, "source": "workbook"}
+            "run_date": None, "dry_run": False, "source": "workbook",
+            "patients_csv": None, "findings_csv": None}
     return argparse.Namespace(**{**base, **kwargs})
 
 

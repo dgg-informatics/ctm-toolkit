@@ -28,12 +28,14 @@ PostgREST caps each response (Supabase's default is 1000 rows, and
 over a stable ``order`` until a page comes back empty. Stopping early would load
 part of the cohort and look fine.
 """
+import csv
 import json
 import os
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from pathlib import Path
 
 from ctm.logging_config import fail
 
@@ -111,6 +113,18 @@ def fetch_rows(table: str, select: str, *, base_url: str, api_key: str, order: s
             return rows
         rows.extend(page)
         offset += len(page)
+
+
+def read_csvs(patients_csv: Path, findings_csv: Path) -> tuple[list[dict], list[dict]]:
+    """``fetch_patients``'s rows from the two files ``sl export --format matchminer`` wrote,
+    in place of the API. Blank cells become None. Nothing checks whether straylight's
+    registry was current when they were written; ``sl export`` warns at the time."""
+    def rows(path):
+        with open(path, newline="") as f:
+            return [{k: v or None for k, v in row.items()} for row in csv.DictReader(f)]
+
+    patients = [p for p in rows(patients_csv) if p.get("oncotree_primary_diagnosis")]
+    return patients, rows(findings_csv)
 
 
 def fetch_patients(*, get: HttpGet = http_get) -> tuple[list[dict], list[dict]]:

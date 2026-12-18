@@ -224,6 +224,9 @@ sl ingest --source manual && sl registry     # in straylight; always rerun sl re
 ctm-load-patients --source straylight
 ```
 
+To load from files instead of the API, give the two CSVs `sl export --format matchminer`
+wrote: `--patients-csv <date>_patient.csv --findings-csv <date>_interop_matchminer.csv`.
+
 Only patients with an OncoTree diagnosis are loaded, which today means those in
 straylight's manual workbook; their findings come from all of their reports.
 `SAMPLE_ID` is the registry `pt_uuid`. `VITAL_STATUS` is always `alive`.

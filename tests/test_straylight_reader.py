@@ -176,3 +176,12 @@ def test_unreachable_error_never_shows_credentials(monkeypatch):
     with pytest.raises(straylight.StraylightError) as exc:
         straylight.http_get("http://user:s3cret@localhost:8000/rest/v1/x", {})
     assert "s3cret" not in str(exc.value)
+
+
+def test_read_csvs_keeps_diagnosed_patients_and_blanks_become_none(tmp_path):
+    """The two files `sl export --format matchminer` writes, read like the API's rows."""
+    (tmp_path / "p.csv").write_text("pt_uuid,mrn,oncotree_primary_diagnosis\np1,,Breast\np2,9,\n")
+    (tmp_path / "f.csv").write_text("id,pt_uuid,biomarker\n1,p1,KRAS\n")
+    patients, findings = straylight.read_csvs(tmp_path / "p.csv", tmp_path / "f.csv")
+    assert patients == [{"pt_uuid": "p1", "mrn": None, "oncotree_primary_diagnosis": "Breast"}]
+    assert findings == [{"id": "1", "pt_uuid": "p1", "biomarker": "KRAS"}]

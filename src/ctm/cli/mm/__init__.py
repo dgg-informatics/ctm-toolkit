@@ -87,6 +87,11 @@ def build_parser() -> argparse.ArgumentParser:
                                  "PostgREST (beta; needs "
                                  "STRAYLIGHT_URL and STRAYLIGHT_API_KEY in .env, and sl registry "
                                  "run after the last sl ingest)")
+    for name, which in (("patients", "_patient"), ("findings", "_interop_matchminer")):
+        p_patients.add_argument(f"--{name}-csv", dest=f"{name}_csv", metavar="PATH",
+                                help=f"With --source straylight and its partner flag: read the "
+                                     f"<date>{which}.csv that sl export --format matchminer "
+                                     "wrote, instead of the API")
     p_patients.add_argument("--pt-uuid", dest="pt_uuid", metavar="ID[,ID...]",
                             help="Filter to one or more patients by pt_uuid (comma-separated, e.g. "
                                  "pt_0000001,pt_0000002). With --source straylight, these are "

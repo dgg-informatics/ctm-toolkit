@@ -17,7 +17,8 @@ FIXTURE = Path(__file__).parent / "fixtures" / "test-pt-data-latest.xlsx"
 
 
 def _args(**kwargs):
-    base = {"excel": None, "pt_uuid": None, "out": None, "disk": None, "source": "workbook"}
+    base = {"excel": None, "pt_uuid": None, "out": None, "disk": None, "source": "workbook",
+            "patients_csv": None, "findings_csv": None}
     return argparse.Namespace(**{**base, **kwargs})
 
 

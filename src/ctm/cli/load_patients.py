@@ -16,6 +16,8 @@ Usage:
   ctm-load-patients                       the newest .xlsx in PATIENT_RAW_DIR
   ctm-load-patients --workbook PATH       a specific workbook
   ctm-load-patients --source straylight   patients and findings from straylight (beta)
+  ctm-load-patients --source straylight --patients-csv P --findings-csv F
+                                          the same, from sl export's CSVs
   ctm-load-patients --dry-run             list the stages, change nothing
 
 ``--source straylight`` (beta) reads straylight's ``interop_matchminer_*``
@@ -95,6 +97,8 @@ def build_stages(workbook: Path | None, bundle: Path, args) -> list[Stage]:
         normalize_label = f"ctm-mm patients {workbook.name}"
     if args.pt_uuid:
         normalize += ["--pt-uuid", args.pt_uuid]
+    if args.patients_csv or args.findings_csv:
+        normalize += ["--patients-csv", args.patients_csv or "", "--findings-csv", args.findings_csv or ""]
 
     load = ["load", "--pt-data", str(bundle)]
     if args.patient_db:
@@ -124,6 +128,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--out", metavar="PATH",
                         help="Normalized bundle path "
                              "(default: PATIENT_EXPORT_DIR/<run-date>_patients.json)")
+    parser.add_argument("--patients-csv", dest="patients_csv", metavar="PATH",
+                        help="With --source straylight: the sl export CSVs instead of the API "
+                             "(give --findings-csv too)")
+    parser.add_argument("--findings-csv", dest="findings_csv", metavar="PATH")
     parser.add_argument("--pt-uuid", dest="pt_uuid", metavar="ID[,ID...]",
                         help="Only these patients, comma-separated (registry pt_uuids "
                              "with --source straylight)")

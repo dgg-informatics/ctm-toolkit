@@ -110,9 +110,14 @@ def _read_straylight_patients(args, pt_uuid_filter) -> tuple[list, list, list]:
     if args.excel:
         fail("EXCEL is for --source workbook; drop it with --source straylight")
     try:
-        patient_rows, finding_rows = straylight.fetch_patients()
+        if args.patients_csv:
+            patient_rows, finding_rows = straylight.read_csvs(args.patients_csv, args.findings_csv)
+        else:
+            patient_rows, finding_rows = straylight.fetch_patients()
     except straylight.StraylightError as exc:
         fail("straylight: %s", exc)
+    except OSError as exc:
+        fail("straylight CSV: %s", exc)
     # Loading nothing would empty the patient collections.
     if not patient_rows or not finding_rows:
         fail("straylight returned %d patient(s) with a diagnosis and %d finding(s) — "
@@ -125,6 +130,9 @@ def _read_straylight_patients(args, pt_uuid_filter) -> tuple[list, list, list]:
 
 
 def _cmd_raw_to_mm(args) -> None:
+    if (args.patients_csv or args.findings_csv) and not (
+            args.patients_csv and args.findings_csv and args.source == "straylight"):
+        fail("--patients-csv and --findings-csv go together, with --source straylight")
     pt_uuid_filter = (
         {u.strip() for u in args.pt_uuid.split(",") if u.strip()}
         if args.pt_uuid else None
