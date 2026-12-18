@@ -72,3 +72,25 @@ def test_excel_with_straylight_source_fails(rows, caplog):
 def test_default_source_is_workbook():
     args = mm_cli.build_parser().parse_args(["patients"])
     assert args.source == "workbook"
+
+
+def test_csvs_instead_of_the_api(monkeypatch, tmp_path):
+    def must_not_fetch(**_):
+        raise AssertionError("with CSVs, the API is not called")
+
+    monkeypatch.setattr(straylight, "fetch_patients", must_not_fetch)
+    (tmp_path / "p.csv").write_text("pt_uuid,oncotree_primary_diagnosis,latest_report_date\nreg-1,Breast,2026-06-01\n")
+    (tmp_path / "f.csv").write_text("id,pt_uuid,report_uuid,lab,report_date,biomarker,variant_category,wildtype\n"
+                                    "1,reg-1,r1,caris,2026-06-01,KRAS,MUTATION,False\n")
+    out = tmp_path / "bundle.json"
+    _run(["patients", "--source", "straylight", "--patients-csv", str(tmp_path / "p.csv"),
+          "--findings-csv", str(tmp_path / "f.csv"), "--out", str(out)])
+    bundle = json.loads(out.read_text())
+    assert [g["TRUE_HUGO_SYMBOL"] for g in bundle["genomic"]] == ["KRAS"]
+
+
+def test_csvs_need_both_files_and_the_straylight_source(caplog):
+    for argv in (["--source", "straylight", "--patients-csv", "p.csv"], ["--patients-csv", "p.csv", "--findings-csv", "f.csv"]):
+        with pytest.raises(SystemExit):
+            _run(["patients", *argv])
+    assert "--patients-csv and --findings-csv" in caplog.text
