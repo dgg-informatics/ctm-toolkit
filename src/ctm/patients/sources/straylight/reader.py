@@ -1,14 +1,23 @@
-"""Read manual patient results from straylight over its PostgREST API (beta).
+"""Read patients and their findings from straylight over its PostgREST API (beta).
 
 straylight (a separate repo) keeps every lab's reports in Postgres behind
-Supabase. ``ctm-load-patients --source straylight`` reads two of its tables,
-``report_metadata`` and ``interop_matchminer``, for ``lab = 'manual'``.
+Supabase. ``ctm-load-patients --source straylight`` reads three views, and nothing else:
+
+  interop_matchminer_patient  one row per patient with a report. Only those with an
+                              OncoTree diagnosis are read; the rest can't match on
+                              cancer type
+  interop_matchminer_link     one row per finding from any lab, with its patient's
+                              ``pt_uuid`` and its report's date
+  interop_matchminer_status   whether ``sl registry`` has run since the last ingest
+
+They are straylight's contract with ctm (its ``src/straylight/handoff.py``): their columns
+stay put while the tables behind them change. Don't read straylight's tables directly.
 
 Two ``.env`` keys:
 
   STRAYLIGHT_URL      the Supabase gateway, e.g. http://localhost:8000
                       (``/rest/v1/<table>`` is appended here)
-  STRAYLIGHT_API_KEY  the **service_role** key. ``report_metadata`` holds names,
+  STRAYLIGHT_API_KEY  the **service_role** key. The patient view holds names,
                       MRNs and dates of birth; keep this key on the server.
 
 The key travels in two headers (``apikey`` and ``Authorization: Bearer``) and
@@ -30,15 +39,13 @@ from ctm.logging_config import fail
 
 PAGE_SIZE = 1000
 
-REPORT_SELECT = (
-    "report_uuid,lab_report_id,lab_report_id_field,source_patient_id,company,test_name,"
-    "ordering_physician,report_date,ingested_at,mrn,first_name,last_name,dob,gender,"
-    "trb_date,entity,oncotree_primary_diagnosis,primary_dx,metastasis_sites,"
-    "referring_clinician,report_patient_link(pt_uuid)"
+PATIENT_SELECT = (
+    "pt_uuid,mrn,first_name,last_name,dob,sex,entity,oncotree_primary_diagnosis,primary_dx,"
+    "metastasis_sites,referring_clinician,trb_date,latest_report_date"
 )
 FINDING_SELECT = (
-    "id,report_uuid,biomarker,variant_category,protein_change,nucleotide_change,"
-    "cnv_call,signature_level,wildtype"
+    "id,pt_uuid,report_uuid,lab,report_date,biomarker,variant_category,protein_change,"
+    "nucleotide_change,cnv_call,signature_level,wildtype"
 )
 
 HttpGet = Callable[[str, dict[str, str]], list[dict]]
@@ -86,14 +93,15 @@ def http_get(url: str, headers: dict[str, str], timeout: int = 60) -> list[dict]
 
 
 def fetch_rows(table: str, select: str, *, base_url: str, api_key: str, order: str,
-               page_size: int = PAGE_SIZE, get: HttpGet = http_get) -> list[dict]:
-    """Every ``lab = 'manual'`` row of ``table``, read page by page."""
+               filters: dict[str, str] | None = None, page_size: int = PAGE_SIZE,
+               get: HttpGet = http_get) -> list[dict]:
+    """Every row of ``table`` that passes ``filters`` (PostgREST syntax), read page by page."""
     headers = {"apikey": api_key, "Authorization": f"Bearer {api_key}"}
     rows: list[dict] = []
     offset = 0
     while True:
         query = urllib.parse.urlencode(
-            {"select": select, "lab": "eq.manual", "order": order,
+            {"select": select, **(filters or {}), "order": order,
              "limit": page_size, "offset": offset},
             safe="(),.")
         page = get(f"{base_url}/rest/v1/{table}?{query}", headers)
@@ -105,11 +113,18 @@ def fetch_rows(table: str, select: str, *, base_url: str, api_key: str, order: s
         offset += len(page)
 
 
-def fetch_manual(*, get: HttpGet = http_get) -> tuple[list[dict], list[dict]]:
-    """``(report_rows, finding_rows)`` for every manual report in straylight."""
+def fetch_patients(*, get: HttpGet = http_get) -> tuple[list[dict], list[dict]]:
+    """``(patient_rows, finding_rows)``: patients with a diagnosis, and every lab's findings."""
     base_url, api_key = straylight_config()
-    reports = fetch_rows("report_metadata", REPORT_SELECT, base_url=base_url,
-                         api_key=api_key, order="report_uuid", get=get)
-    findings = fetch_rows("interop_matchminer", FINDING_SELECT, base_url=base_url,
+    # Findings ingested since the last sl registry aren't in the view yet.
+    status = fetch_rows("interop_matchminer_status", "unlinked_reports", base_url=base_url,
+                        api_key=api_key, order="unlinked_reports", get=get)
+    if unlinked := sum(row["unlinked_reports"] for row in status):
+        raise StraylightError(f"{unlinked} report(s) were ingested after the registry was built; "
+                              "run sl registry in straylight, then load again")
+    patients = fetch_rows("interop_matchminer_patient", PATIENT_SELECT, base_url=base_url,
+                          api_key=api_key, order="pt_uuid",
+                          filters={"oncotree_primary_diagnosis": "not.is.null"}, get=get)
+    findings = fetch_rows("interop_matchminer_link", FINDING_SELECT, base_url=base_url,
                           api_key=api_key, order="id", get=get)
-    return reports, findings
+    return patients, findings

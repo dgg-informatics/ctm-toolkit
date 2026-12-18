@@ -68,7 +68,8 @@ def build_bundle(patients: list, metadata: list, findings: list) -> dict:
         pt_meta = metadata_by_pt[patient.pt_uuid]
 
         # The patient's most recent report.
-        report_date = max(m.report_date for m in pt_meta).isoformat() if pt_meta else None
+        newest = patient.latest_report_date or max((m.report_date for m in pt_meta), default=None)
+        report_date = newest.isoformat() if newest else None
 
         clinical = to_clinical(patient, report_date=report_date)
         genomic = to_genomic_docs(patient, pt_findings, clinical_id=None)
@@ -101,35 +102,26 @@ def _read_workbook_patients(args, pt_uuid_filter) -> tuple[list, list, list]:
 
 
 def _read_straylight_patients(args, pt_uuid_filter) -> tuple[list, list, list]:
-    """Manual reports from straylight (beta). ``straylight.fetch_manual`` is looked
-    up on the module so tests can replace it."""
+    """Patients and every lab's findings from straylight (beta). ``straylight.fetch_patients``
+    is looked up on the module so tests can replace it."""
     from ctm.patients.sources.straylight import reader as straylight
     from ctm.patients.sources.straylight.normalize import to_models
 
     if args.excel:
         fail("EXCEL is for --source workbook; drop it with --source straylight")
     try:
-        report_rows, finding_rows = straylight.fetch_manual()
+        patient_rows, finding_rows = straylight.fetch_patients()
     except straylight.StraylightError as exc:
         fail("straylight: %s", exc)
-    if not report_rows:
-        fail("straylight has no manual reports — did sl ingest --source manual run?")
-    log_event(log, "straylight.fetched", "  straylight: %d report(s), %d finding row(s)",
-              len(report_rows), len(finding_rows),
-              reports=len(report_rows), findings=len(finding_rows))
+    # Loading nothing would empty the patient collections.
+    if not patient_rows or not finding_rows:
+        fail("straylight returned %d patient(s) with a diagnosis and %d finding(s) — "
+             "did sl ingest --source manual and sl registry run?", len(patient_rows), len(finding_rows))
+    log_event(log, "straylight.fetched", "  straylight: %d patient(s), %d finding row(s)",
+              len(patient_rows), len(finding_rows),
+              patients=len(patient_rows), findings=len(finding_rows))
 
-    models = to_models(report_rows, finding_rows, pt_uuid_filter=pt_uuid_filter)
-    if models.unlinked:
-        log.warning("  %d report(s) skipped: no registry link (run sl registry?): %s",
-                    len(models.unlinked), ", ".join(models.unlinked),
-                    extra={"event": "straylight.reports_unlinked",
-                           "count": len(models.unlinked), "report_uuids": models.unlinked})
-    if models.undated:
-        log.warning("  %d report(s) skipped: no report_date: %s",
-                    len(models.undated), ", ".join(models.undated),
-                    extra={"event": "straylight.reports_undated",
-                           "count": len(models.undated), "report_uuids": models.undated})
-    return models.patients, models.metadata, models.findings
+    return to_models(patient_rows, finding_rows, pt_uuid_filter=pt_uuid_filter)
 
 
 def _cmd_raw_to_mm(args) -> None:

@@ -217,7 +217,7 @@ def test_load_patients_straylight_dry_run_lists_stages(quiet_main, monkeypatch, 
     def must_not_fetch(**_):
         raise AssertionError("a dry run must not call straylight")
 
-    monkeypatch.setattr(straylight, "fetch_manual", must_not_fetch)
+    monkeypatch.setattr(straylight, "fetch_patients", must_not_fetch)
     caplog.set_level(logging.INFO)
     quiet_main(["--source", "straylight", "--dry-run"])
     assert "ctm-mm patients --source straylight" in caplog.text

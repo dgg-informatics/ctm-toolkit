@@ -215,19 +215,20 @@ not free text, or it won't match.
 
 ### Straylight (beta)
 
-Reads straylight's manual reports (`lab = 'manual'`) over PostgREST:
-`report_metadata` for clinical fields, `interop_matchminer` for findings. By hand
-only:
+Reads straylight's `interop_matchminer_patient` and `interop_matchminer_link` views over
+PostgREST: the patients, and every lab's findings. Those views are a fixed format that
+straylight keeps stable (its `src/straylight/handoff.py`); don't read its tables. By hand only:
 
 ```bash
-sl ingest --source manual && sl registry     # in straylight; registry links reports to patients
+sl ingest --source manual && sl registry     # in straylight; always rerun sl registry after an ingest
 ctm-load-patients --source straylight
 ```
 
-`SAMPLE_ID` is the registry `pt_uuid`; unlinked or undated reports are skipped
-with a warning. `VITAL_STATUS` is always `alive`. `ctm-status`'s stale-workbook
-marker doesn't apply to straylight loads. The workbook source goes away once this
-is out of beta.
+Only patients with an OncoTree diagnosis are loaded, which today means those in
+straylight's manual workbook; their findings come from all of their reports.
+`SAMPLE_ID` is the registry `pt_uuid`. `VITAL_STATUS` is always `alive`.
+`ctm-status`'s stale-workbook marker doesn't apply to straylight loads. The workbook
+source stays, and is still the default.
 
 ## Matching
 
