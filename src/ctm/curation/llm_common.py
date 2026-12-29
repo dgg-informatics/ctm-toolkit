@@ -24,10 +24,62 @@ def _cache_key(text: str) -> str:
     return hashlib.md5(text.encode()).hexdigest()
 
 
-def fetch_oncotree_names() -> set[str]:
-    url = "https://oncotree.info/api/tumorTypes"
-    with urllib.request.urlopen(url, timeout=10) as r:
-        return {t["name"] for t in json.loads(r.read())}
+# OncoTree retired its REST API in December 2026 (oncotree.info/api/tumorTypes now
+# redirects to a 404; oncotree.mskcc.org returns 504). The site is static now and
+# publishes the whole tree, latest stable version, as one file.
+ONCOTREE_URL = "https://static.oncotree.org/data/tree.json"
+ONCOTREE_CACHE = "oncotree_names.json"
+_ONCOTREE_TRIES = (0, 10, 30)          # seconds to wait before each attempt
+
+
+def _tree_names(tree: dict) -> set[str]:
+    """Every node name in tree.json except the level-0 root ("Tissue")."""
+    names: set[str] = set()
+    stack = list(tree.values())
+    while stack:
+        node = stack.pop()
+        if node.get("level") and node.get("name"):
+            names.add(node["name"])
+        stack.extend((node.get("children") or {}).values())
+    return names
+
+
+def fetch_oncotree_names(urlopen=urllib.request.urlopen, sleep=None) -> set[str]:
+    """Every OncoTree diagnosis name, for validating clinical nodes.
+
+    Tried three times. Each success is saved as a last good copy in the cache
+    directory, and an outage falls back to it with a warning: the list changes a
+    few times a year, so a week-old copy is fine, while a dead weekly run is not
+    (oncotree.info timing out once stopped the 2026-12-28 pipeline at 03c).
+    With no copy at all it fails with a message, not a traceback.
+    """
+    import time
+
+    from ctm.logging_config import fail
+    from ctm.paths import cache_path
+
+    sleep = sleep or time.sleep
+    copy = cache_path(ONCOTREE_CACHE)
+    error = None
+    for wait in _ONCOTREE_TRIES:
+        sleep(wait)
+        try:
+            with urlopen(ONCOTREE_URL, timeout=30) as r:
+                names = _tree_names(json.loads(r.read()))
+        except (OSError, ValueError, KeyError, TypeError) as exc:   # URLError/timeout are OSError
+            error = exc
+            continue
+        if names:
+            copy.write_text(json.dumps(sorted(names)))
+            return names
+        error = ValueError("empty tumor type list")
+    if copy.exists():
+        log.warning("OncoTree unreachable (%s); using the last good copy from %s",
+                    error, copy)
+        return set(json.loads(copy.read_text()))
+    fail("OncoTree unreachable after %d tries (%s) and no saved copy at %s — "
+         "retry later, or resume this run with ctm-pipeline --start 03c --db <run db>",
+         len(_ONCOTREE_TRIES), error, copy)
 
 
 # matchengine's age_range_to_date_int_query: years (decimals are months), one of
